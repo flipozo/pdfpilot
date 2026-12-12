@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AuditLog;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\ContactMessage;
@@ -30,6 +29,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Spatie\Activitylog\Models\Activity;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Permission\Models\Role;
 use Throwable;
 
@@ -136,20 +138,7 @@ class AdminDashboardController extends Controller
             'seo_pages' => Setting::getValue('seo_pages', $defaults['seo_pages']),
             'seo_redirects' => Setting::getValue('seo_redirects', $defaults['seo_redirects']),
             'languages' => Setting::getValue('languages', $defaults['languages']),
-            'translations' => Setting::getValue('translations', $defaults['translations']),
-            'contact_form' => array_merge($defaults['contact_form'], (array) Setting::getValue('contact_form', [])),
-            'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
-            'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
-            'payment_settings' => array_merge($defaults['payment_settings'], (array) Setting::getValue('payment_settings', [])),
-            'signin_settings' => array_merge($defaults['signin_settings'], (array) Setting::getValue('signin_settings', [])),
-            'tool_overrides' => (array) Setting::getValue('tool_overrides', []),
-            'ad_settings' => array_merge($defaults['ad_settings'], (array) Setting::getValue('ad_settings', [])),
-            'ad_slots' => Setting::getValue('ad_slots', $defaults['ad_slots']),
-            'seo_settings' => array_merge($defaults['seo_settings'], (array) Setting::getValue('seo_settings', [])),
-            'seo_pages' => Setting::getValue('seo_pages', $defaults['seo_pages']),
-            'seo_redirects' => Setting::getValue('seo_redirects', $defaults['seo_redirects']),
-            'languages' => Setting::getValue('languages', $defaults['languages']),
-            'translations' => Setting::getValue('translations', $defaults['translations']),
+            'translations' => $this->loadLangFiles(),
             'contact_form' => array_merge($defaults['contact_form'], (array) Setting::getValue('contact_form', [])),
             'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
             'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
@@ -195,14 +184,20 @@ class AdminDashboardController extends Controller
             'unreadMessagesCount' => ContactMessage::query()->where('is_read', false)->count(),
         ];
 
-        $content = [
-            'pages' => Page::query()->latest()->get(['id', 'title', 'slug', 'content', 'meta_description', 'is_published', 'updated_at']),
-            'blogCategories' => BlogCategory::query()->orderBy('name')->get(['id', 'name', 'slug', 'description']),
-            'blogPosts' => BlogPost::query()->with('category:id,name,slug')->latest()->get(['id', 'blog_category_id', 'title', 'slug', 'excerpt', 'content', 'is_published', 'published_at']),
-            'faqs' => Faq::query()->orderBy('sort_order')->orderBy('id')->get(['id', 'question', 'answer', 'category', 'sort_order', 'is_published']),
-            'messages' => ContactMessage::query()->latest()->limit(100)->get(['id', 'name', 'email', 'subject', 'message', 'is_read', 'ip_address', 'created_at']),
-            'unreadMessagesCount' => ContactMessage::query()->where('is_read', false)->count(),
-        ];
+        $mediaItems = Media::query()
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn (Media $m): array => [
+                'id' => $m->id,
+                'name' => $m->name,
+                'file_name' => $m->file_name,
+                'mime_type' => $m->mime_type,
+                'size' => $m->size,
+                'url' => $m->getUrl(),
+                'collection' => $m->collection_name,
+                'created_at' => $m->created_at?->toDateTimeString(),
+            ]);
 
         $authUser = $request->user();
 
@@ -214,7 +209,8 @@ class AdminDashboardController extends Controller
             'toolsCatalog' => $toolsCatalog,
             'sales' => $sales,
             'content' => $content,
-            'content' => $content,
+            'mediaItems' => $mediaItems,
+            'backups' => $this->listBackups(),
             'doctor' => $doctor->diagnose(),
             'auditLogs' => $this->formatAuditLogs(),
             'adminUser' => [
@@ -517,47 +513,8 @@ class AdminDashboardController extends Controller
         if (isset($validated['languages'])) {
             $dbSettings['languages'] = array_values($validated['languages']);
         }
-        if (isset($validated['translations'])) {
-            $dbSettings['translations'] = $validated['translations'];
-        }
-        if (isset($validated['contact_form'])) {
-            $dbSettings['contact_form'] = $validated['contact_form'];
-        }
-        if (isset($validated['announcement_bar'])) {
-            $dbSettings['announcement_bar'] = $validated['announcement_bar'];
-        }
-        if (isset($validated['footer_settings'])) {
-            $dbSettings['footer_settings'] = $validated['footer_settings'];
-        }
-        if (isset($validated['payment_settings'])) {
-            $dbSettings['payment_settings'] = $validated['payment_settings'];
-        }
-        if (isset($validated['signin_settings'])) {
-            $dbSettings['signin_settings'] = $validated['signin_settings'];
-        }
-        if (isset($validated['tool_overrides'])) {
-            $dbSettings['tool_overrides'] = $validated['tool_overrides'];
-        }
-        if (isset($validated['ad_settings'])) {
-            $dbSettings['ad_settings'] = $validated['ad_settings'];
-        }
-        if (isset($validated['ad_slots'])) {
-            $dbSettings['ad_slots'] = array_values($validated['ad_slots']);
-        }
-        if (isset($validated['seo_settings'])) {
-            $dbSettings['seo_settings'] = $validated['seo_settings'];
-        }
-        if (isset($validated['seo_pages'])) {
-            $dbSettings['seo_pages'] = array_values($validated['seo_pages']);
-        }
-        if (isset($validated['seo_redirects'])) {
-            $dbSettings['seo_redirects'] = array_values($validated['seo_redirects']);
-        }
-        if (isset($validated['languages'])) {
-            $dbSettings['languages'] = array_values($validated['languages']);
-        }
-        if (isset($validated['translations'])) {
-            $dbSettings['translations'] = $validated['translations'];
+        if (isset($validated['translations']) && is_array($validated['translations'])) {
+            $this->saveLangFiles($validated['translations']);
         }
         if (isset($validated['contact_form'])) {
             $dbSettings['contact_form'] = $validated['contact_form'];
@@ -581,7 +538,7 @@ class AdminDashboardController extends Controller
         Setting::setMany($dbSettings);
         Artisan::call('config:clear');
 
-        AuditLog::record($request, 'settings.updated', 'settings', [
+        $this->logAdminActivity($request, 'settings.updated', 'settings', [
             'env_keys' => array_keys($envUpdates),
             'db_keys' => array_keys($dbSettings),
         ]);
@@ -608,7 +565,7 @@ class AdminDashboardController extends Controller
                 },
             );
 
-            AuditLog::record($request, 'email.test_sent', $validated['to']);
+            $this->logAdminActivity($request, 'email.test_sent', $validated['to']);
 
             return response()->json([
                 'ok' => true,
@@ -624,14 +581,7 @@ class AdminDashboardController extends Controller
 
     public function runCleanup(Request $request): JsonResponse
     {
-        Artisan::call('pdftools:cleanup');
-
-        AuditLog::record($request, 'system_tool.executed', 'cleanup-jobs');
-
-        return response()->json([
-            'ok' => true,
-            'message' => 'Expired and abandoned jobs cleaned up.',
-        ]);
+        return $this->runSystemTool($request, 'cleanup-jobs');
     }
 
     public function updateUserRole(Request $request, User $user): JsonResponse
@@ -651,7 +601,7 @@ class AdminDashboardController extends Controller
         Role::findOrCreate('user', 'web');
         $user->syncRoles([$validated['role']]);
 
-        AuditLog::record($request, 'user.role_updated', $user->email, [
+        $this->logAdminActivity($request, 'user.role_updated', $user->email, [
             'user_id' => $user->id,
             'role' => $validated['role'],
         ]);
@@ -666,7 +616,7 @@ class AdminDashboardController extends Controller
     {
         $report = $doctor->diagnose();
 
-        AuditLog::record($request, 'site_doctor.checked', 'system', $report['summary']);
+        $this->logAdminActivity($request, 'site_doctor.checked', 'system', $report['summary']);
 
         return response()->json([
             'ok' => true,
@@ -684,6 +634,8 @@ class AdminDashboardController extends Controller
             'flush-failed-jobs',
             'storage-link',
             'clear-logs',
+            'run-backup',
+            'clean-backups',
         ];
 
         if (! in_array($action, $allowed, true)) {
@@ -702,13 +654,16 @@ class AdminDashboardController extends Controller
                 'flush-failed-jobs' => $this->runArtisanTool('queue:flush', 'Failed queue jobs flushed.'),
                 'storage-link' => $this->runArtisanTool('storage:link', 'Storage symlink verified/created.'),
                 'clear-logs' => $this->clearLogFile(),
+                'run-backup' => $this->runArtisanTool('backup:run', 'Backup created via Spatie Laravel Backup.', ['--only-db' => true, '--disable-notifications' => true]),
+                'clean-backups' => $this->runArtisanTool('backup:clean', 'Old backups cleaned up.', ['--disable-notifications' => true]),
             };
 
-            AuditLog::record($request, 'system_tool.executed', $action);
+            $this->logAdminActivity($request, 'system_tool.executed', $action);
 
             return response()->json([
                 'ok' => true,
                 'message' => $message,
+                'backups' => $this->listBackups(),
             ]);
         } catch (Throwable $e) {
             return response()->json([
@@ -731,14 +686,58 @@ class AdminDashboardController extends Controller
 
     public function clearAuditLogs(Request $request): JsonResponse
     {
-        AuditLog::query()->delete();
-        AuditLog::record($request, 'audit_log.cleared', 'audit_logs');
+        Activity::query()->delete();
+        $this->logAdminActivity($request, 'audit_log.cleared', 'activity_log');
 
         return response()->json([
             'ok' => true,
-            'message' => 'Audit log cleared.',
+            'message' => 'Activity log cleared.',
             'logs' => $this->formatAuditLogs(),
         ]);
+    }
+
+    public function uploadMedia(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'max:20480'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+        $media = $user->addMediaFromRequest('file')->toMediaCollection('library');
+
+        activity('admin')
+            ->causedBy($user)
+            ->performedOn($media)
+            ->withProperties(['target' => $media->file_name, 'ip' => $request->ip()])
+            ->log('media.uploaded');
+
+        return response()->json([
+            'ok' => true,
+            'media' => [
+                'id' => $media->id,
+                'name' => $media->name,
+                'file_name' => $media->file_name,
+                'mime_type' => $media->mime_type,
+                'size' => $media->size,
+                'url' => $media->getUrl(),
+                'collection' => $media->collection_name,
+                'created_at' => $media->created_at?->toDateTimeString(),
+            ],
+        ], 201);
+    }
+
+    public function deleteMedia(Request $request, Media $media): JsonResponse
+    {
+        $fileName = $media->file_name;
+        $media->delete();
+
+        activity('admin')
+            ->causedBy($request->user())
+            ->withProperties(['target' => $fileName, 'ip' => $request->ip()])
+            ->log('media.deleted');
+
+        return response()->json(['ok' => true]);
     }
 
     /**
@@ -746,29 +745,112 @@ class AdminDashboardController extends Controller
      */
     protected function formatAuditLogs(string $search = '', string $action = ''): array
     {
-        $query = AuditLog::query()->with('user:id,name,email')->latest();
+        $query = Activity::query()->with('causer')->latest();
 
         if ($action !== '') {
-            $query->where('action', $action);
+            $query->where('description', $action);
         }
 
         if ($search !== '') {
             $query->where(function ($q) use ($search): void {
-                $q->where('action', 'like', "%{$search}%")
-                    ->orWhere('target', 'like', "%{$search}%")
-                    ->orWhere('ip_address', 'like', "%{$search}%");
+                $q->where('description', 'like', "%{$search}%")
+                    ->orWhere('properties', 'like', "%{$search}%");
             });
         }
 
-        return $query->limit(100)->get()->map(fn (AuditLog $log): array => [
-            'id' => $log->id,
-            'action' => $log->action,
-            'target' => $log->target,
-            'details' => $log->details,
-            'ip_address' => $log->ip_address,
-            'actor' => $log->user ? "{$log->user->name} ({$log->user->email})" : 'System',
-            'created_at' => $log->created_at?->toDateTimeString(),
-        ])->all();
+        return $query->limit(100)->get()->map(function (Activity $log): array {
+            $causer = $log->causer;
+            $actor = ($causer instanceof User) ? "{$causer->name} ({$causer->email})" : 'System';
+
+            $properties = $log->properties?->toArray() ?? [];
+
+            return [
+                'id' => $log->id,
+                'action' => $log->description,
+                'target' => $properties['target'] ?? $log->subject_type,
+                'details' => $properties,
+                'ip_address' => $properties['ip'] ?? null,
+                'actor' => $actor,
+                'created_at' => $log->created_at?->toDateTimeString(),
+            ];
+        })->all();
+    }
+
+    /**
+     * @return array<string, array<string, string>>
+     */
+    protected function loadLangFiles(): array
+    {
+        $languages = (array) Setting::getValue('languages', Setting::defaults()['languages']);
+        $result = [];
+
+        foreach ($languages as $lang) {
+            if (! is_array($lang) || empty($lang['code'])) {
+                continue;
+            }
+            $code = (string) $lang['code'];
+            $path = lang_path("{$code}.json");
+            if (is_file($path)) {
+                $decoded = json_decode((string) File::get($path), true);
+                $result[$code] = is_array($decoded) ? $decoded : [];
+            } else {
+                $enPath = lang_path('en.json');
+                $decoded = is_file($enPath) ? json_decode((string) File::get($enPath), true) : [];
+                $result[$code] = is_array($decoded) ? $decoded : [];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $translations
+     */
+    protected function saveLangFiles(array $translations): void
+    {
+        File::ensureDirectoryExists(lang_path());
+
+        foreach ($translations as $code => $strings) {
+            if (! is_string($code) || ! is_array($strings)) {
+                continue;
+            }
+            $safeCode = preg_replace('/[^a-zA-Z0-9_-]/', '', $code);
+            if ($safeCode === '') {
+                continue;
+            }
+            File::put(
+                lang_path("{$safeCode}.json"),
+                (string) json_encode($strings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+            );
+        }
+    }
+
+    /**
+     * @return list<array{name: string, size: int, last_modified: string}>
+     */
+    protected function listBackups(): array
+    {
+        $diskName = (string) (config('backup.backup.destination.disks')[0] ?? 'local');
+        $folder = (string) config('backup.backup.name', config('app.name', 'Laravel'));
+
+        try {
+            $disk = Storage::disk($diskName);
+            if (! $disk->exists($folder)) {
+                return [];
+            }
+
+            return collect($disk->files($folder))
+                ->filter(fn (string $path): bool => str_ends_with($path, '.zip'))
+                ->map(fn (string $path): array => [
+                    'name' => basename($path),
+                    'size' => $disk->size($path),
+                    'last_modified' => date('Y-m-d H:i:s', $disk->lastModified($path)),
+                ])
+                ->values()
+                ->all();
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     /**
@@ -798,5 +880,16 @@ class AdminDashboardController extends Controller
         }
 
         return 'Application log file cleared.';
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    protected function logAdminActivity(Request $request, string $action, string $target, array $extra = []): void
+    {
+        activity('admin')
+            ->causedBy($request->user())
+            ->withProperties(['target' => $target, 'ip' => $request->ip(), ...$extra])
+            ->log($action);
     }
 }

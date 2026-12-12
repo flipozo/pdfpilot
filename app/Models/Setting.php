@@ -173,17 +173,6 @@ class Setting extends Model
                     'is_default' => true,
                 ],
             ],
-            'translations' => [
-                'en' => [
-                    'nav.tools' => 'Tools',
-                    'nav.scan_to_pdf' => 'Scan to PDF',
-                    'nav.pricing' => 'Pricing',
-                    'nav.login' => 'Log in',
-                    'nav.signup' => 'Sign up',
-                    'nav.dashboard' => 'Dashboard',
-                    'nav.logout' => 'Log out',
-                ],
-            ],
             'contact_form' => [
                 'enabled' => true,
                 'title' => 'Contact Us',

@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BlogPost;
+use App\Models\Page;
 use App\Models\Setting;
 use App\Services\ToolAvailability;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Spatie\Sitemap\Sitemap;
+use Spatie\Sitemap\Tags\Url;
 
 class PublicMetaController extends Controller
 {
@@ -47,31 +51,39 @@ class PublicMetaController extends Controller
 
         abort_if(empty($seo['sitemap_enabled']), 404);
 
-        $urls = [
-            url('/'),
-            url('/pricing'),
-            url('/privacy'),
-            url('/terms'),
-            url('/tools/scan-to-pdf'),
-        ];
+        $sitemap = Sitemap::create()
+            ->add(Url::create(url('/'))->setPriority(1.0))
+            ->add(Url::create(url('/pricing')))
+            ->add(Url::create(url('/blog')))
+            ->add(Url::create(url('/faq')))
+            ->add(Url::create(url('/contact')))
+            ->add(Url::create(url('/privacy')))
+            ->add(Url::create(url('/terms')))
+            ->add(Url::create(url('/tools/scan-to-pdf')));
 
         foreach (config('pdftools.tools', []) as $slug => $tool) {
             if (is_array($tool) && $availability->isEnabled((string) $slug, $tool)) {
-                $urls[] = url("/tools/{$slug}");
+                $sitemap->add(Url::create(url("/tools/{$slug}")));
             }
         }
 
-        $items = array_map(
-            fn (string $loc): string => '  <url><loc>'.e($loc).'</loc></url>',
-            array_unique($urls),
-        );
+        Page::query()->where('is_published', true)->get(['slug', 'updated_at'])->each(function (Page $page) use ($sitemap): void {
+            $tag = Url::create(url("/p/{$page->slug}"));
+            if ($page->updated_at) {
+                $tag->setLastModificationDate($page->updated_at);
+            }
+            $sitemap->add($tag);
+        });
 
-        $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            ."<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
-            .implode("\n", $items)."\n"
-            ."</urlset>\n";
+        BlogPost::query()->where('is_published', true)->get(['slug', 'updated_at'])->each(function (BlogPost $post) use ($sitemap): void {
+            $tag = Url::create(url("/blog/{$post->slug}"));
+            if ($post->updated_at) {
+                $tag->setLastModificationDate($post->updated_at);
+            }
+            $sitemap->add($tag);
+        });
 
-        return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+        return response($sitemap->render(), 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
     public function switchLocale(Request $request, string $code): RedirectResponse

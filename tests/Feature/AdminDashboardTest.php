@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\InstallerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Mockery;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -43,7 +46,7 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($admin)
             ->get('/admin')
             ->assertOk()
-            ->assertViewHasAll(['stats', 'recentJobs', 'users', 'settings', 'toolsCatalog', 'sales', 'content', 'doctor', 'auditLogs', 'adminUser']);
+            ->assertViewHasAll(['stats', 'recentJobs', 'users', 'settings', 'toolsCatalog', 'sales', 'content', 'mediaItems', 'backups', 'doctor', 'auditLogs', 'adminUser']);
     }
 
     public function test_admin_can_update_settings(): void
@@ -108,10 +111,9 @@ class AdminDashboardTest extends TestCase
             ->assertOk()
             ->assertJson(['ok' => true]);
 
-        $this->assertDatabaseHas('audit_logs', [
-            'user_id' => $admin->id,
-            'action' => 'email.test_sent',
-            'target' => 'test@example.com',
+        $this->assertDatabaseHas('activity_log', [
+            'causer_id' => $admin->id,
+            'description' => 'email.test_sent',
         ]);
     }
 
@@ -162,9 +164,9 @@ class AdminDashboardTest extends TestCase
                 ],
             ]);
 
-        $this->assertDatabaseHas('audit_logs', [
-            'user_id' => $admin->id,
-            'action' => 'site_doctor.checked',
+        $this->assertDatabaseHas('activity_log', [
+            'causer_id' => $admin->id,
+            'description' => 'site_doctor.checked',
         ]);
     }
 
@@ -191,8 +193,8 @@ class AdminDashboardTest extends TestCase
             ->assertOk()
             ->assertJson(['ok' => true]);
 
-        $this->assertDatabaseHas('audit_logs', [
-            'action' => 'audit_log.cleared',
+        $this->assertDatabaseHas('activity_log', [
+            'description' => 'audit_log.cleared',
         ]);
     }
 
@@ -416,5 +418,24 @@ class AdminDashboardTest extends TestCase
             ],
         ]);
         $this->get('/tools/merge-pdf')->assertNotFound();
+
+        // Spatie MediaLibrary upload & delete
+        Storage::fake('public');
+        config(['media-library.disk_name' => 'public']);
+        $file = UploadedFile::fake()->image('banner.png');
+        $mediaRes = $this->actingAs($admin)
+            ->post('/admin/media', ['file' => $file], ['Accept' => 'application/json'])
+            ->assertCreated();
+        $mediaId = $mediaRes->json('media.id');
+        $this->actingAs($admin)->deleteJson("/admin/media/{$mediaId}")->assertOk();
+
+        // Spatie Translatable multi-language Page
+        $page = Page::query()->create([
+            'title' => ['en' => 'Help', 'es' => 'Ayuda'],
+            'slug' => 'help',
+            'content' => ['en' => 'English help', 'es' => 'Ayuda en español'],
+            'is_published' => true,
+        ]);
+        $this->assertSame('Ayuda', $page->getTranslation('title', 'es'));
     }
 }

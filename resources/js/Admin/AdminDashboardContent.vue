@@ -46,6 +46,8 @@ const props = defineProps({
     toolsCatalog: { type: Array, default: () => [] },
     sales: { type: Object, required: true },
     content: { type: Object, required: true },
+    mediaItems: { type: Array, default: () => [] },
+    backups: { type: Array, default: () => [] },
     doctor: { type: Object, required: true },
     auditLogs: { type: Array, default: () => [] },
     adminUser: { type: Object, required: true },
@@ -72,6 +74,9 @@ const categoriesList = ref((props.content?.blogCategories || []).map((c) => ({ .
 const postsList = ref((props.content?.blogPosts || []).map((p) => ({ ...p })));
 const faqsList = ref((props.content?.faqs || []).map((f) => ({ ...f })));
 const messagesList = ref((props.content?.messages || []).map((m) => ({ ...m })));
+const mediaList = ref((props.mediaItems || []).map((m) => ({ ...m })));
+const backupsList = ref((props.backups || []).map((b) => ({ ...b })));
+const uploadingMedia = ref(false);
 
 const newPage = reactive({ title: '', slug: '', meta_description: '', content: '', is_published: true });
 const newCategory = reactive({ name: '', slug: '', description: '' });
@@ -316,6 +321,7 @@ const breadcrumbs = computed(() => {
         'sales-taxes': 'Sales — Taxes',
         'sales-payment-settings': 'Sales — Payment settings',
         'content-pages': 'Content — Pages',
+        'content-media': 'Content — Media Library',
         'content-blog-posts': 'Content — Blog Posts',
         'content-blog-categories': 'Content — Blog Categories',
         'content-faq': 'Content — FAQ',
@@ -887,17 +893,76 @@ const systemToolActions = [
         icon: FileText,
         variant: 'outline',
     },
+    {
+        id: 'run-backup',
+        title: 'Create Database Backup',
+        description: 'Runs Spatie Laravel Backup (--only-db) to create a ZIP archive.',
+        button: 'Run Backup',
+        icon: HardDrive,
+        variant: 'outline',
+    },
+    {
+        id: 'clean-backups',
+        title: 'Cleanup Old Backups',
+        description: 'Prunes old backup archives according to config/backup.php.',
+        button: 'Clean Backups',
+        icon: Trash2,
+        variant: 'outline',
+    },
 ];
 
 const executeSystemTool = async (actionId) => {
     runningTool.value = actionId;
     try {
         const res = await apiRequest(`/admin/system-tools/${actionId}`, 'POST');
+        if (Array.isArray(res.backups)) {
+            backupsList.value = res.backups;
+        }
         toast.success('System tool completed', res.message);
     } catch (err) {
         toast.error('System tool failed', err.message);
     } finally {
         runningTool.value = null;
+    }
+};
+
+const handleMediaUpload = async (event) => {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    uploadingMedia.value = true;
+    try {
+        const body = new FormData();
+        body.append('file', file);
+        const response = await fetch('/admin/media', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-XSRF-TOKEN': getXsrfToken(),
+            },
+            body,
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.message || `Upload failed (${response.status})`);
+        }
+        mediaList.value.unshift(data.media);
+        toast.success('File uploaded', data.media.file_name);
+    } catch (err) {
+        toast.error('Upload failed', err.message);
+    } finally {
+        uploadingMedia.value = false;
+        if (event.target) event.target.value = '';
+    }
+};
+
+const deleteMediaItem = async (id, idx) => {
+    try {
+        await apiRequest(`/admin/media/${id}`, 'DELETE');
+        mediaList.value.splice(idx, 1);
+        toast.success('Media deleted');
+    } catch (err) {
+        toast.error('Failed to delete media', err.message);
     }
 };
 
@@ -1767,6 +1832,53 @@ const clearAuditLogs = async () => {
             </Card>
         </div>
 
+        <!-- Content: Media Library -->
+        <div v-if="activeTab === 'content-media'" class="space-y-6">
+            <PageHeader title="Media Library" description="Powered by Spatie Laravel Media Library. Upload and manage reusable assets.">
+                <template #actions>
+                    <label class="inline-flex items-center gap-2 rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium cursor-pointer hover:opacity-90">
+                        <Plus class="w-4 h-4" />
+                        <span>{{ uploadingMedia ? 'Uploading...' : 'Upload File' }}</span>
+                        <input type="file" class="hidden" :disabled="uploadingMedia" @change="handleMediaUpload" />
+                    </label>
+                </template>
+            </PageHeader>
+
+            <Card>
+                <CardContent class="pt-6">
+                    <table class="w-full text-sm text-left">
+                        <thead class="border-b text-muted-foreground">
+                            <tr>
+                                <th class="py-2 pr-4">File</th>
+                                <th class="py-2 pr-4">Type</th>
+                                <th class="py-2 pr-4">Size</th>
+                                <th class="py-2 pr-4">URL</th>
+                                <th class="py-2 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr v-for="(item, idx) in mediaList" :key="item.id">
+                                <td class="py-2.5 pr-4 font-medium">{{ item.file_name }}</td>
+                                <td class="py-2.5 pr-4 text-xs font-mono">{{ item.mime_type }}</td>
+                                <td class="py-2.5 pr-4 text-xs font-mono">{{ (item.size / 1024).toFixed(1) }} KB</td>
+                                <td class="py-2.5 pr-4 text-xs font-mono">
+                                    <a :href="item.url" target="_blank" class="underline">Open</a>
+                                </td>
+                                <td class="py-2.5 text-right">
+                                    <Button variant="ghost" size="sm" @click="deleteMediaItem(item.id, idx)">
+                                        <Trash2 class="w-4 h-4 text-destructive" />
+                                    </Button>
+                                </td>
+                            </tr>
+                            <tr v-if="mediaList.length === 0">
+                                <td colspan="5" class="py-6 text-center text-muted-foreground">No media uploaded yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </CardContent>
+            </Card>
+        </div>
+
         <!-- Content: Blog Posts -->
         <div v-if="activeTab === 'content-blog-posts'" class="space-y-6">
             <PageHeader title="Blog Posts" description="Publish articles to /blog and /blog/{slug}." />
@@ -2499,6 +2611,30 @@ const clearAuditLogs = async () => {
                     </CardContent>
                 </Card>
             </div>
+
+            <Card v-if="backupsList.length > 0">
+                <CardHeader>
+                    <CardTitle>Backup Archives (Spatie Laravel Backup)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <table class="w-full text-sm text-left">
+                        <thead class="border-b text-muted-foreground">
+                            <tr>
+                                <th class="py-2 pr-4">Archive</th>
+                                <th class="py-2 pr-4">Size</th>
+                                <th class="py-2">Created</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr v-for="b in backupsList" :key="b.name">
+                                <td class="py-2 pr-4 font-mono text-xs">{{ b.name }}</td>
+                                <td class="py-2 pr-4 font-mono text-xs">{{ (b.size / 1024).toFixed(1) }} KB</td>
+                                <td class="py-2 text-xs text-muted-foreground">{{ b.last_modified }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </CardContent>
+            </Card>
         </div>
 
         <!-- Ads: Ad settings -->
@@ -2611,6 +2747,30 @@ const clearAuditLogs = async () => {
                     </CardContent>
                 </Card>
             </div>
+
+            <Card v-if="backupsList.length > 0">
+                <CardHeader>
+                    <CardTitle>Backup Archives (Spatie Laravel Backup)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <table class="w-full text-sm text-left">
+                        <thead class="border-b text-muted-foreground">
+                            <tr>
+                                <th class="py-2 pr-4">Archive</th>
+                                <th class="py-2 pr-4">Size</th>
+                                <th class="py-2">Created</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr v-for="b in backupsList" :key="b.name">
+                                <td class="py-2 pr-4 font-mono text-xs">{{ b.name }}</td>
+                                <td class="py-2 pr-4 font-mono text-xs">{{ (b.size / 1024).toFixed(1) }} KB</td>
+                                <td class="py-2 text-xs text-muted-foreground">{{ b.last_modified }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </CardContent>
+            </Card>
         </div>
 
         <!-- SEO: Redirects -->
@@ -2815,6 +2975,30 @@ const clearAuditLogs = async () => {
                     </CardContent>
                 </Card>
             </div>
+
+            <Card v-if="backupsList.length > 0">
+                <CardHeader>
+                    <CardTitle>Backup Archives (Spatie Laravel Backup)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <table class="w-full text-sm text-left">
+                        <thead class="border-b text-muted-foreground">
+                            <tr>
+                                <th class="py-2 pr-4">Archive</th>
+                                <th class="py-2 pr-4">Size</th>
+                                <th class="py-2">Created</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr v-for="b in backupsList" :key="b.name">
+                                <td class="py-2 pr-4 font-mono text-xs">{{ b.name }}</td>
+                                <td class="py-2 pr-4 font-mono text-xs">{{ (b.size / 1024).toFixed(1) }} KB</td>
+                                <td class="py-2 text-xs text-muted-foreground">{{ b.last_modified }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </CardContent>
+            </Card>
         </div>
 
         <!-- Audit Log -->

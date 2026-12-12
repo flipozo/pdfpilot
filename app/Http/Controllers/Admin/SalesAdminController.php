@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AuditLog;
 use App\Models\Coupon;
 use App\Models\CreditLedger;
 use App\Models\CreditPack;
@@ -47,7 +46,7 @@ class SalesAdminController extends Controller
             'is_featured' => (bool) ($validated['is_featured'] ?? false),
         ]);
 
-        AuditLog::record($request, 'sales.plan_created', $plan->slug);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $plan->slug])->log('sales.plan_created');
 
         return response()->json(['ok' => true, 'plan' => $plan], 201);
     }
@@ -56,7 +55,7 @@ class SalesAdminController extends Controller
     {
         $slug = $plan->slug;
         $plan->delete();
-        AuditLog::record($request, 'sales.plan_deleted', $slug);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $slug])->log('sales.plan_deleted');
 
         return response()->json(['ok' => true]);
     }
@@ -85,7 +84,7 @@ class SalesAdminController extends Controller
             'ends_at' => $endsAt,
         ]);
 
-        AuditLog::record($request, 'sales.member_plan_assigned', "user:{$validated['user_id']}");
+        activity('admin')->causedBy($request->user())->withProperties(['target' => "user:{$validated['user_id']}"])->log('sales.member_plan_assigned');
 
         return response()->json(['ok' => true, 'member_plan' => $memberPlan->load(['user:id,name,email', 'plan:id,name,slug'])], 201);
     }
@@ -125,7 +124,7 @@ class SalesAdminController extends Controller
             'is_active' => (bool) ($validated['is_active'] ?? true),
         ]);
 
-        AuditLog::record($request, 'sales.credit_pack_created', $pack->name);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $pack->name])->log('sales.credit_pack_created');
 
         return response()->json(['ok' => true, 'pack' => $pack], 201);
     }
@@ -162,10 +161,11 @@ class SalesAdminController extends Controller
             ]);
         });
 
-        AuditLog::record($request, 'sales.credits_adjusted', "user:{$validated['user_id']}", [
+        activity('admin')->causedBy($request->user())->withProperties([
+            'target' => "user:{$validated['user_id']}",
             'delta' => $validated['delta'],
             'balance_after' => $entry->balance_after,
-        ]);
+        ])->log('sales.credits_adjusted');
 
         return response()->json([
             'ok' => true,
@@ -190,7 +190,7 @@ class SalesAdminController extends Controller
             'is_active' => (bool) ($validated['is_active'] ?? true),
         ]);
 
-        AuditLog::record($request, 'sales.coupon_created', $coupon->code);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $coupon->code])->log('sales.coupon_created');
 
         return response()->json(['ok' => true, 'coupon' => $coupon], 201);
     }
@@ -292,10 +292,11 @@ class SalesAdminController extends Controller
             $this->fulfillPayment($payment, $request->user()?->id);
         }
 
-        AuditLog::record($request, 'sales.payment_recorded', "payment:{$payment->id}", [
+        activity('admin')->causedBy($request->user())->withProperties([
+            'target' => "payment:{$payment->id}",
             'status' => $payment->status,
             'amount_cents' => $payment->amount_cents,
-        ]);
+        ])->log('sales.payment_recorded');
 
         return response()->json([
             'ok' => true,
@@ -316,10 +317,11 @@ class SalesAdminController extends Controller
             $this->fulfillPayment($payment, $request->user()?->id);
         }
 
-        AuditLog::record($request, 'sales.payment_status_updated', "payment:{$payment->id}", [
+        activity('admin')->causedBy($request->user())->withProperties([
+            'target' => "payment:{$payment->id}",
             'from' => $previous,
             'to' => $payment->status,
-        ]);
+        ])->log('sales.payment_status_updated');
 
         return response()->json(['ok' => true, 'status' => $payment->status]);
     }

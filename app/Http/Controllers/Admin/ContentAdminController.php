@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AuditLog;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\ContactMessage;
@@ -35,7 +34,7 @@ class ContentAdminController extends Controller
             'is_published' => (bool) ($validated['is_published'] ?? true),
         ]);
 
-        AuditLog::record($request, 'content.page_created', $page->slug);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $page->slug])->log('content.page_created');
 
         return response()->json(['ok' => true, 'page' => $page], 201);
     }
@@ -58,7 +57,7 @@ class ContentAdminController extends Controller
             'is_published' => (bool) ($validated['is_published'] ?? true),
         ]);
 
-        AuditLog::record($request, 'content.page_updated', $page->slug);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $page->slug])->log('content.page_updated');
 
         return response()->json(['ok' => true, 'page' => $page->fresh()]);
     }
@@ -67,7 +66,7 @@ class ContentAdminController extends Controller
     {
         $slug = $page->slug;
         $page->delete();
-        AuditLog::record($request, 'content.page_deleted', $slug);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $slug])->log('content.page_deleted');
 
         return response()->json(['ok' => true]);
     }
@@ -86,7 +85,7 @@ class ContentAdminController extends Controller
             'description' => $validated['description'] ?? null,
         ]);
 
-        AuditLog::record($request, 'content.category_created', $category->slug);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $category->slug])->log('content.category_created');
 
         return response()->json(['ok' => true, 'category' => $category], 201);
     }
@@ -112,7 +111,7 @@ class ContentAdminController extends Controller
     {
         $slug = $category->slug;
         $category->delete();
-        AuditLog::record($request, 'content.category_deleted', $slug);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $slug])->log('content.category_deleted');
 
         return response()->json(['ok' => true]);
     }
@@ -140,7 +139,7 @@ class ContentAdminController extends Controller
             'published_at' => $isPublished ? now() : null,
         ]);
 
-        AuditLog::record($request, 'content.post_created', $post->slug);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $post->slug])->log('content.post_created');
 
         return response()->json(['ok' => true, 'post' => $post->load('category:id,name,slug')], 201);
     }
@@ -167,7 +166,7 @@ class ContentAdminController extends Controller
             'published_at' => $isPublished ? ($post->published_at ?? now()) : null,
         ]);
 
-        AuditLog::record($request, 'content.post_updated', $post->slug);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $post->slug])->log('content.post_updated');
 
         return response()->json(['ok' => true, 'post' => $post->fresh()->load('category:id,name,slug')]);
     }
@@ -176,7 +175,7 @@ class ContentAdminController extends Controller
     {
         $slug = $post->slug;
         $post->delete();
-        AuditLog::record($request, 'content.post_deleted', $slug);
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $slug])->log('content.post_deleted');
 
         return response()->json(['ok' => true]);
     }

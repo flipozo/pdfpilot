@@ -9,7 +9,7 @@
     <body class="antialiased">
         <div
             id="admin-app"
-            data-props="{{ json_encode(['stats' => $stats, 'recentJobs' => $recentJobs, 'users' => $users, 'settings' => $settings, 'toolsCatalog' => $toolsCatalog, 'sales' => $sales, 'content' => $content, 'doctor' => $doctor, 'auditLogs' => $auditLogs, 'adminUser' => $adminUser]) }}"
+            data-props="{{ json_encode(['stats' => $stats, 'recentJobs' => $recentJobs, 'users' => $users, 'settings' => $settings, 'toolsCatalog' => $toolsCatalog, 'sales' => $sales, 'content' => $content, 'mediaItems' => $mediaItems, 'backups' => $backups, 'doctor' => $doctor, 'auditLogs' => $auditLogs, 'adminUser' => $adminUser]) }}"
         ></div>
     </body>
 </html>

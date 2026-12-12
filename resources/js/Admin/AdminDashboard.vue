@@ -50,6 +50,8 @@ const props = defineProps({
     toolsCatalog: { type: Array, default: () => [] },
     sales: { type: Object, required: true },
     content: { type: Object, required: true },
+    mediaItems: { type: Array, default: () => [] },
+    backups: { type: Array, default: () => [] },
     doctor: { type: Object, required: true },
     auditLogs: { type: Array, default: () => [] },
     adminUser: { type: Object, required: true },
@@ -83,6 +85,7 @@ const adminConfig = computed(() => ({
         { id: 'users', label: 'Members', href: '#users', icon: Users, section: 'Users' },
         { id: 'users-signin-settings', label: 'Sign-in settings', href: '#users-signin-settings', icon: Lock, section: 'Users' },
         { id: 'content-pages', label: 'Pages', href: '#content-pages', icon: FileText, section: 'Content' },
+        { id: 'content-media', label: 'Media Library', href: '#content-media', icon: Folder, section: 'Content' },
         { id: 'content-blog-posts', label: 'Blog Posts', href: '#content-blog-posts', icon: Newspaper, section: 'Content' },
         { id: 'content-blog-categories', label: 'Blog Categories', href: '#content-blog-categories', icon: Folder, section: 'Content' },
         { id: 'content-faq', label: 'FAQ', href: '#content-faq', icon: HelpCircle, section: 'Content' },
@@ -132,6 +135,8 @@ const adminConfig = computed(() => ({
             :tools-catalog="toolsCatalog"
             :sales="sales"
             :content="content"
+            :media-items="mediaItems"
+            :backups="backups"
             :doctor="doctor"
             :audit-logs="auditLogs"
             :admin-user="adminUser"

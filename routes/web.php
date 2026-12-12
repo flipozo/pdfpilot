@@ -75,6 +75,8 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/system-tools/{action}', [AdminDashboardController::class, 'runSystemTool'])->name('system-tools.run');
         Route::get('/audit-logs', [AdminDashboardController::class, 'auditLogs'])->name('audit-logs.index');
         Route::delete('/audit-logs', [AdminDashboardController::class, 'clearAuditLogs'])->name('audit-logs.clear');
+        Route::post('/media', [AdminDashboardController::class, 'uploadMedia'])->name('media.store');
+        Route::delete('/media/{media}', [AdminDashboardController::class, 'deleteMedia'])->name('media.destroy');
 
         Route::prefix('content')->name('content.')->group(function (): void {
             Route::post('/pages', [ContentAdminController::class, 'storePage'])->name('pages.store');
