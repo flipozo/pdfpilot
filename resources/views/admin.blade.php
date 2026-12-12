@@ -4,6 +4,8 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Admin - {{ config('app.name', 'PDFTools') }}</title>
+        <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap">
         @vite(['resources/css/admin.css', 'resources/js/admin.js'])
     </head>
     <body class="antialiased">

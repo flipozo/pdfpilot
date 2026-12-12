@@ -1,7 +1,5 @@
 @import 'tailwindcss';
-@import '@flipozo/admin-ui/tokens.css';
 @import '@flipozo/admin-ui/theme.css';
-@import '@flipozo/admin-ui/base.css';
 
 @source '../Admin/**/*.vue';
-@source '../../node_modules/@flipozo/admin-ui';
+@source '../../node_modules/@flipozo/admin-ui/dist';

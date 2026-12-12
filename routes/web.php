@@ -126,6 +126,10 @@ Route::middleware('auth')->group(function (): void {
             Route::patch('/payments/{payment}/status', [SalesAdminController::class, 'updatePaymentStatus'])->name('payments.status');
             Route::delete('/payments/{payment}', [SalesAdminController::class, 'destroyPayment'])->name('payments.destroy');
         });
+
+        Route::get('/{section}', [AdminDashboardController::class, 'index'])
+            ->where('section', '^(?!audit-logs$).*')
+            ->name('section');
     });
 });
 
