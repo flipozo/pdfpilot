@@ -20,11 +20,15 @@
     $dir = ! empty($activeLang['rtl']) ? 'rtl' : 'ltr';
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ $dir }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ $dir }}" data-type="software">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="page-type" content="software">
+        <meta name="site-kind" content="software">
         <title inertia>{{ $matchedSeo['title'] ?? config('app.name', 'PDFTools') }}</title>
+        <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/graphik">
         @if ($metaDescription !== '')
             <meta name="description" content="{{ $metaDescription }}">
         @endif

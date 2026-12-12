@@ -33,9 +33,12 @@ const loginAs = (role) => {
     <Head title="Log in" />
 
     <AppLayout>
-        <section class="max-w-md mx-auto px-4 py-12">
-            <form @submit.prevent="form.post('/login')" class="rounded-2xl border border-neutral-200 bg-white p-6 space-y-4">
-                <h1 class="text-2xl font-bold">Log in</h1>
+        <section class="max-w-md mx-auto px-4 py-14">
+            <form @submit.prevent="form.post('/login')" class="rounded-2xl border border-slate-200 bg-white p-7 space-y-5 shadow-xs">
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight text-slate-950">Welcome back</h1>
+                    <p class="text-sm text-slate-500 mt-1">Sign in to your PDFPilot workspace.</p>
+                </div>
 
                 <p v-if="status" class="text-sm text-emerald-600">{{ status }}</p>
 
@@ -61,7 +64,7 @@ const loginAs = (role) => {
                     </Link>
                 </div>
 
-                <button type="submit" :disabled="form.processing || quickForm.processing" class="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+                <button type="submit" :disabled="form.processing || quickForm.processing" class="pp-btn w-full rounded-xl bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9] disabled:opacity-60">
                     Log in
                 </button>
 

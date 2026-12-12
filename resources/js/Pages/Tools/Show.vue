@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { Info } from '@lucide/vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { ArrowLeft, Info, Loader2, ShieldCheck } from '@lucide/vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import FileDropzone from '@/Components/FileDropzone.vue';
 import FileList from '@/Components/FileList.vue';
@@ -88,13 +88,26 @@ const submit = () => {
     <Head :title="tool.name" />
 
     <AppLayout>
-        <section class="max-w-3xl mx-auto px-4 sm:px-6 py-10 space-y-6">
-            <div class="space-y-2">
-                <div class="flex items-center gap-3">
-                    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">{{ tool.name }}</h1>
-                    <PlanBadge :tier="tool.tier" />
+        <section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+            <div class="space-y-3">
+                <Link href="/" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900">
+                    <ArrowLeft class="w-3.5 h-3.5" />
+                    <span>All tools</span>
+                </Link>
+
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-3">
+                            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-950">{{ tool.name }}</h1>
+                            <PlanBadge :tier="tool.tier" />
+                        </div>
+                        <p class="text-sm sm:text-base text-slate-600">{{ tool.description }}</p>
+                    </div>
+                    <div class="inline-flex items-center gap-1.5 text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+                        <ShieldCheck class="w-4 h-4 text-emerald-600" />
+                        <span>Auto-purged after processing</span>
+                    </div>
                 </div>
-                <p class="text-neutral-600">{{ tool.description }}</p>
             </div>
 
             <div
@@ -113,46 +126,61 @@ const submit = () => {
                 {{ flashError }}
             </div>
 
-            <form @submit.prevent="submit" class="space-y-6">
-                <FileDropzone
-                    v-if="tool.max_files > 0"
-                    :accept="acceptString"
-                    :multiple="maxFiles > 1"
-                    :max-files="maxFiles"
-                    :max-file-size-mb="planLimits.max_file_size_mb"
-                    @files-selected="onFilesSelected"
-                />
-
-                <p v-if="form.errors.files" class="text-sm text-red-600" aria-live="polite">
-                    {{ form.errors.files }}
-                </p>
-
-                <FileList
-                    :files="form.files"
-                    :reorderable="tool.reorderable"
-                    @remove="removeFile"
-                    @move="moveFile"
-                />
-
-                <div
-                    v-if="tool.options.length > 0"
-                    class="rounded-2xl border border-neutral-200 bg-white p-5"
-                >
-                    <h2 class="text-sm font-semibold text-neutral-900 mb-4">Options</h2>
-                    <ToolOptionsForm
-                        v-model="form.options"
-                        :schema="tool.options"
-                        :errors="form.errors"
+            <form @submit.prevent="submit" :class="tool.options.length > 0 ? 'grid lg:grid-cols-12 gap-6 items-start' : 'space-y-6'">
+                <div :class="tool.options.length > 0 ? 'lg:col-span-7 space-y-4' : 'space-y-4'">
+                    <FileDropzone
+                        v-if="tool.max_files > 0"
+                        :accept="acceptString"
+                        :multiple="maxFiles > 1"
+                        :max-files="maxFiles"
+                        :max-file-size-mb="planLimits.max_file_size_mb"
+                        @files-selected="onFilesSelected"
                     />
+
+                    <p v-if="form.errors.files" class="text-sm text-red-600" aria-live="polite">
+                        {{ form.errors.files }}
+                    </p>
+
+                    <FileList
+                        :files="form.files"
+                        :reorderable="tool.reorderable"
+                        @remove="removeFile"
+                        @move="moveFile"
+                    />
+
+                    <div v-if="form.progress" class="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5">
+                        <div class="flex justify-between text-xs font-medium text-slate-600 pp-tabular">
+                            <span>Uploading...</span>
+                            <span>{{ form.progress.percentage }}%</span>
+                        </div>
+                        <div class="h-1.5 w-full rounded-full bg-[#e6e6ee] overflow-hidden">
+                            <div class="h-full bg-[#e5322d] transition-all" :style="{ width: `${form.progress.percentage}%` }" />
+                        </div>
+                    </div>
                 </div>
 
-                <button
-                    type="submit"
-                    :disabled="!canSubmit"
-                    class="w-full rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                    {{ form.processing ? 'Uploading...' : `Process ${tool.name}` }}
-                </button>
+                <div :class="tool.options.length > 0 ? 'lg:col-span-5 space-y-4' : ''">
+                    <div
+                        v-if="tool.options.length > 0"
+                        class="rounded-2xl border border-slate-200 bg-white p-5 space-y-4"
+                    >
+                        <h2 class="text-sm font-semibold text-slate-900">Tool Settings</h2>
+                        <ToolOptionsForm
+                            v-model="form.options"
+                            :schema="tool.options"
+                            :errors="form.errors"
+                        />
+                    </div>
+
+                    <button
+                        type="submit"
+                        :disabled="!canSubmit"
+                        class="pp-btn w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#e5322d] px-6 py-3.5 text-sm font-semibold text-white hover:bg-[#c8231e] disabled:opacity-50 disabled:cursor-not-allowed shadow-xs focus:outline-none focus:ring-2 focus:ring-[#e5322d]"
+                    >
+                        <Loader2 v-if="form.processing" class="w-4 h-4 animate-spin" />
+                        <span>{{ form.processing ? 'Processing...' : `Process ${tool.name}` }}</span>
+                    </button>
+                </div>
             </form>
         </section>
 

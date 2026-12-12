@@ -14,9 +14,12 @@ const form = useForm({
     <Head title="Register" />
 
     <AppLayout>
-        <section class="max-w-md mx-auto px-4 py-12">
-            <form @submit.prevent="form.post('/register')" class="rounded-2xl border border-neutral-200 bg-white p-6 space-y-4">
-                <h1 class="text-2xl font-bold">Create Account</h1>
+        <section class="max-w-md mx-auto px-4 py-14">
+            <form @submit.prevent="form.post('/register')" class="rounded-2xl border border-slate-200 bg-white p-7 space-y-4 shadow-xs">
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight text-slate-950">Create account</h1>
+                    <p class="text-sm text-slate-500 mt-1">Free accounts include 20 jobs/day and 25 MB uploads.</p>
+                </div>
 
                 <div>
                     <label for="name" class="block text-sm font-medium mb-1">Name</label>
@@ -41,7 +44,7 @@ const form = useForm({
                     <input id="password_confirmation" v-model="form.password_confirmation" type="password" required class="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2 text-sm" />
                 </div>
 
-                <button type="submit" :disabled="form.processing" class="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+                <button type="submit" :disabled="form.processing" class="pp-btn w-full rounded-xl bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9] disabled:opacity-60">
                     Register
                 </button>
 
