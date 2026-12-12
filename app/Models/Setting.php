@@ -112,6 +112,116 @@ class Setting extends Model
                 'custom_head_code' => '',
                 'custom_body_code' => '',
             ],
+            'ad_settings' => [
+                'enabled' => false,
+                'hide_ads_for_pro' => true,
+                'adsense_publisher_id' => '',
+                'ads_txt' => '',
+            ],
+            'ad_slots' => [
+                [
+                    'id' => 'header-banner',
+                    'name' => 'Header Banner',
+                    'placement' => 'header',
+                    'code' => '',
+                    'enabled' => false,
+                ],
+                [
+                    'id' => 'tool-bottom',
+                    'name' => 'Below Tool Workspace',
+                    'placement' => 'tool_bottom',
+                    'code' => '',
+                    'enabled' => false,
+                ],
+                [
+                    'id' => 'footer-banner',
+                    'name' => 'Footer Banner',
+                    'placement' => 'footer',
+                    'code' => '',
+                    'enabled' => false,
+                ],
+            ],
+            'seo_settings' => [
+                'title_suffix' => ' — PDFTools',
+                'default_description' => 'Private, fast, browser-ready PDF & image tools.',
+                'default_og_image' => '',
+                'sitemap_enabled' => true,
+                'robots_txt' => "User-agent: *\nAllow: /\n",
+            ],
+            'seo_pages' => [
+                [
+                    'path' => '/',
+                    'title' => 'PDFTools — Free Online PDF & Image Tools',
+                    'description' => 'Merge, split, compress, convert, and edit PDFs and images online.',
+                    'noindex' => false,
+                ],
+                [
+                    'path' => '/pricing',
+                    'title' => 'Pricing — PDFTools',
+                    'description' => 'Simple plans for individuals and teams.',
+                    'noindex' => false,
+                ],
+            ],
+            'seo_redirects' => [],
+            'languages' => [
+                [
+                    'code' => 'en',
+                    'name' => 'English',
+                    'native_name' => 'English',
+                    'rtl' => false,
+                    'enabled' => true,
+                    'is_default' => true,
+                ],
+            ],
+            'translations' => [
+                'en' => [
+                    'nav.tools' => 'Tools',
+                    'nav.scan_to_pdf' => 'Scan to PDF',
+                    'nav.pricing' => 'Pricing',
+                    'nav.login' => 'Log in',
+                    'nav.signup' => 'Sign up',
+                    'nav.dashboard' => 'Dashboard',
+                    'nav.logout' => 'Log out',
+                ],
+            ],
+            'contact_form' => [
+                'enabled' => true,
+                'title' => 'Contact Us',
+                'subtitle' => 'Have a question or feedback? Send us a message.',
+                'recipient_email' => '',
+                'success_message' => 'Thanks! Your message has been received.',
+            ],
+            'announcement_bar' => [
+                'enabled' => false,
+                'text' => 'New: Pure-PHP & instant PDF processing is now live!',
+                'link_text' => 'Try Merge PDF',
+                'link_url' => '/tools/merge-pdf',
+                'bg_color' => '#2563eb',
+                'dismissible' => true,
+            ],
+            'footer_settings' => [
+                'description' => 'Private, temporary PDF & image processing.',
+                'copyright' => 'PDFTools — All rights reserved.',
+                'links' => [
+                    ['label' => 'Blog', 'url' => '/blog'],
+                    ['label' => 'FAQ', 'url' => '/faq'],
+                    ['label' => 'Contact', 'url' => '/contact'],
+                    ['label' => 'Privacy', 'url' => '/privacy'],
+                    ['label' => 'Terms', 'url' => '/terms'],
+                    ['label' => 'Pricing', 'url' => '/pricing'],
+                ],
+            ],
+            'payment_settings' => [
+                'currency' => 'USD',
+                'stripe_enabled' => true,
+                'manual_payments_enabled' => true,
+                'invoice_prefix' => 'INV-',
+            ],
+            'signin_settings' => [
+                'registration_enabled' => true,
+                'require_email_verification' => true,
+            ],
+            'tool_overrides' => [],
         ];
     }
 }

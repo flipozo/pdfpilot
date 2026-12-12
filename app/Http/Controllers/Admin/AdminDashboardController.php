@@ -4,12 +4,26 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\BlogCategory;
+use App\Models\BlogPost;
+use App\Models\ContactMessage;
+use App\Models\Coupon;
+use App\Models\CreditLedger;
+use App\Models\CreditPack;
+use App\Models\Faq;
+use App\Models\MemberPlan;
+use App\Models\Page;
+use App\Models\Payment;
+use App\Models\Plan;
+use App\Models\RegionalPrice;
 use App\Models\Setting;
+use App\Models\TaxRate;
 use App\Models\ToolJob;
 use App\Models\User;
 use App\Pdf\BinaryDetector;
 use App\Services\InstallerService;
 use App\Services\SiteDoctorService;
+use App\Services\ToolAvailability;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,8 +35,12 @@ use Throwable;
 
 class AdminDashboardController extends Controller
 {
-    public function index(Request $request, BinaryDetector $detector, SiteDoctorService $doctor): View
-    {
+    public function index(
+        Request $request,
+        BinaryDetector $detector,
+        SiteDoctorService $doctor,
+        ToolAvailability $availability,
+    ): View {
         $stats = [
             'total_users' => User::query()->count(),
             'total_jobs' => ToolJob::query()->count(),
@@ -59,6 +77,7 @@ class AdminDashboardController extends Controller
                 'id' => $u->id,
                 'name' => $u->name,
                 'email' => $u->email,
+                'credits' => (int) $u->credits,
                 'role' => $u->hasRole('admin') ? 'admin' : 'user',
                 'verified' => $u->email_verified_at !== null,
                 'created_at' => $u->created_at?->toDateTimeString(),
@@ -111,7 +130,78 @@ class AdminDashboardController extends Controller
             ]),
             'cookie_consent' => array_merge($defaults['cookie_consent'], (array) Setting::getValue('cookie_consent', [])),
             'analytics' => array_merge($defaults['analytics'], (array) Setting::getValue('analytics', [])),
+            'ad_settings' => array_merge($defaults['ad_settings'], (array) Setting::getValue('ad_settings', [])),
+            'ad_slots' => Setting::getValue('ad_slots', $defaults['ad_slots']),
+            'seo_settings' => array_merge($defaults['seo_settings'], (array) Setting::getValue('seo_settings', [])),
+            'seo_pages' => Setting::getValue('seo_pages', $defaults['seo_pages']),
+            'seo_redirects' => Setting::getValue('seo_redirects', $defaults['seo_redirects']),
+            'languages' => Setting::getValue('languages', $defaults['languages']),
+            'translations' => Setting::getValue('translations', $defaults['translations']),
+            'contact_form' => array_merge($defaults['contact_form'], (array) Setting::getValue('contact_form', [])),
+            'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
+            'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
+            'payment_settings' => array_merge($defaults['payment_settings'], (array) Setting::getValue('payment_settings', [])),
+            'signin_settings' => array_merge($defaults['signin_settings'], (array) Setting::getValue('signin_settings', [])),
+            'tool_overrides' => (array) Setting::getValue('tool_overrides', []),
+            'ad_settings' => array_merge($defaults['ad_settings'], (array) Setting::getValue('ad_settings', [])),
+            'ad_slots' => Setting::getValue('ad_slots', $defaults['ad_slots']),
+            'seo_settings' => array_merge($defaults['seo_settings'], (array) Setting::getValue('seo_settings', [])),
+            'seo_pages' => Setting::getValue('seo_pages', $defaults['seo_pages']),
+            'seo_redirects' => Setting::getValue('seo_redirects', $defaults['seo_redirects']),
+            'languages' => Setting::getValue('languages', $defaults['languages']),
+            'translations' => Setting::getValue('translations', $defaults['translations']),
+            'contact_form' => array_merge($defaults['contact_form'], (array) Setting::getValue('contact_form', [])),
+            'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
+            'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
+            'payment_settings' => array_merge($defaults['payment_settings'], (array) Setting::getValue('payment_settings', [])),
+            'signin_settings' => array_merge($defaults['signin_settings'], (array) Setting::getValue('signin_settings', [])),
+            'tool_overrides' => (array) Setting::getValue('tool_overrides', []),
             'binaries' => $binaries,
+        ];
+
+        $toolsCatalog = [];
+        foreach (config('pdftools.tools', []) as $slug => $tool) {
+            if (! is_array($tool)) {
+                continue;
+            }
+            $toolsCatalog[] = [
+                'slug' => (string) $slug,
+                'name' => (string) ($tool['name'] ?? $slug),
+                'category' => (string) ($tool['category'] ?? 'general'),
+                'enabled' => $availability->isEnabled((string) $slug, $tool),
+                'tier' => $availability->effectiveTier((string) $slug, $tool),
+                'requires_binary' => $tool['requires_binary'] ?? null,
+            ];
+        }
+
+        $sales = [
+            'plans' => Plan::query()->latest()->get(),
+            'memberPlans' => MemberPlan::query()->with(['user:id,name,email', 'plan:id,name,slug'])->latest()->limit(100)->get(),
+            'creditPacks' => CreditPack::query()->latest()->get(),
+            'creditLedgers' => CreditLedger::query()->with(['user:id,name,email', 'creator:id,name'])->latest()->limit(100)->get(),
+            'coupons' => Coupon::query()->latest()->get(),
+            'regionalPrices' => RegionalPrice::query()->with('plan:id,name')->latest()->get(),
+            'taxRates' => TaxRate::query()->latest()->get(),
+            'payments' => Payment::query()->with(['user:id,name,email', 'plan:id,name', 'creditPack:id,name,credits'])->latest()->limit(100)->get(),
+            'pendingPaymentsCount' => Payment::query()->where('status', 'pending')->count(),
+        ];
+
+        $content = [
+            'pages' => Page::query()->latest()->get(['id', 'title', 'slug', 'content', 'meta_description', 'is_published', 'updated_at']),
+            'blogCategories' => BlogCategory::query()->orderBy('name')->get(['id', 'name', 'slug', 'description']),
+            'blogPosts' => BlogPost::query()->with('category:id,name,slug')->latest()->get(['id', 'blog_category_id', 'title', 'slug', 'excerpt', 'content', 'is_published', 'published_at']),
+            'faqs' => Faq::query()->orderBy('sort_order')->orderBy('id')->get(['id', 'question', 'answer', 'category', 'sort_order', 'is_published']),
+            'messages' => ContactMessage::query()->latest()->limit(100)->get(['id', 'name', 'email', 'subject', 'message', 'is_read', 'ip_address', 'created_at']),
+            'unreadMessagesCount' => ContactMessage::query()->where('is_read', false)->count(),
+        ];
+
+        $content = [
+            'pages' => Page::query()->latest()->get(['id', 'title', 'slug', 'content', 'meta_description', 'is_published', 'updated_at']),
+            'blogCategories' => BlogCategory::query()->orderBy('name')->get(['id', 'name', 'slug', 'description']),
+            'blogPosts' => BlogPost::query()->with('category:id,name,slug')->latest()->get(['id', 'blog_category_id', 'title', 'slug', 'excerpt', 'content', 'is_published', 'published_at']),
+            'faqs' => Faq::query()->orderBy('sort_order')->orderBy('id')->get(['id', 'question', 'answer', 'category', 'sort_order', 'is_published']),
+            'messages' => ContactMessage::query()->latest()->limit(100)->get(['id', 'name', 'email', 'subject', 'message', 'is_read', 'ip_address', 'created_at']),
+            'unreadMessagesCount' => ContactMessage::query()->where('is_read', false)->count(),
         ];
 
         $authUser = $request->user();
@@ -121,6 +211,10 @@ class AdminDashboardController extends Controller
             'recentJobs' => $recentJobs,
             'users' => $users,
             'settings' => $settings,
+            'toolsCatalog' => $toolsCatalog,
+            'sales' => $sales,
+            'content' => $content,
+            'content' => $content,
             'doctor' => $doctor->diagnose(),
             'auditLogs' => $this->formatAuditLogs(),
             'adminUser' => [
@@ -190,6 +284,132 @@ class AdminDashboardController extends Controller
             'analytics.ga_measurement_id' => ['nullable', 'string', 'max:60'],
             'analytics.custom_head_code' => ['nullable', 'string', 'max:10000'],
             'analytics.custom_body_code' => ['nullable', 'string', 'max:10000'],
+            'ad_settings' => ['nullable', 'array'],
+            'ad_settings.enabled' => ['nullable', 'boolean'],
+            'ad_settings.hide_ads_for_pro' => ['nullable', 'boolean'],
+            'ad_settings.adsense_publisher_id' => ['nullable', 'string', 'max:100'],
+            'ad_settings.ads_txt' => ['nullable', 'string', 'max:10000'],
+            'ad_slots' => ['nullable', 'array'],
+            'ad_slots.*.id' => ['required_with:ad_slots', 'string', 'max:80'],
+            'ad_slots.*.name' => ['required_with:ad_slots', 'string', 'max:120'],
+            'ad_slots.*.placement' => ['required_with:ad_slots', 'string', 'in:header,tool_top,tool_bottom,footer,download'],
+            'ad_slots.*.code' => ['nullable', 'string', 'max:10000'],
+            'ad_slots.*.enabled' => ['nullable', 'boolean'],
+            'seo_settings' => ['nullable', 'array'],
+            'seo_settings.title_suffix' => ['nullable', 'string', 'max:100'],
+            'seo_settings.default_description' => ['nullable', 'string', 'max:500'],
+            'seo_settings.default_og_image' => ['nullable', 'string', 'max:500'],
+            'seo_settings.sitemap_enabled' => ['nullable', 'boolean'],
+            'seo_settings.robots_txt' => ['nullable', 'string', 'max:10000'],
+            'seo_pages' => ['nullable', 'array'],
+            'seo_pages.*.path' => ['required_with:seo_pages', 'string', 'max:255'],
+            'seo_pages.*.title' => ['required_with:seo_pages', 'string', 'max:255'],
+            'seo_pages.*.description' => ['nullable', 'string', 'max:500'],
+            'seo_pages.*.noindex' => ['nullable', 'boolean'],
+            'seo_redirects' => ['nullable', 'array'],
+            'seo_redirects.*.from_path' => ['required_with:seo_redirects', 'string', 'max:255'],
+            'seo_redirects.*.to_url' => ['required_with:seo_redirects', 'string', 'max:500'],
+            'seo_redirects.*.status_code' => ['required_with:seo_redirects', 'integer', 'in:301,302'],
+            'seo_redirects.*.enabled' => ['nullable', 'boolean'],
+            'languages' => ['nullable', 'array'],
+            'languages.*.code' => ['required_with:languages', 'string', 'max:12'],
+            'languages.*.name' => ['required_with:languages', 'string', 'max:80'],
+            'languages.*.native_name' => ['nullable', 'string', 'max:80'],
+            'languages.*.rtl' => ['nullable', 'boolean'],
+            'languages.*.enabled' => ['nullable', 'boolean'],
+            'languages.*.is_default' => ['nullable', 'boolean'],
+            'translations' => ['nullable', 'array'],
+            'contact_form' => ['nullable', 'array'],
+            'contact_form.enabled' => ['nullable', 'boolean'],
+            'contact_form.title' => ['nullable', 'string', 'max:160'],
+            'contact_form.subtitle' => ['nullable', 'string', 'max:500'],
+            'contact_form.recipient_email' => ['nullable', 'email', 'max:255'],
+            'contact_form.success_message' => ['nullable', 'string', 'max:500'],
+            'announcement_bar' => ['nullable', 'array'],
+            'announcement_bar.enabled' => ['nullable', 'boolean'],
+            'announcement_bar.text' => ['nullable', 'string', 'max:255'],
+            'announcement_bar.link_text' => ['nullable', 'string', 'max:80'],
+            'announcement_bar.link_url' => ['nullable', 'string', 'max:255'],
+            'announcement_bar.bg_color' => ['nullable', 'string', 'max:20'],
+            'announcement_bar.dismissible' => ['nullable', 'boolean'],
+            'footer_settings' => ['nullable', 'array'],
+            'footer_settings.description' => ['nullable', 'string', 'max:255'],
+            'footer_settings.copyright' => ['nullable', 'string', 'max:255'],
+            'footer_settings.links' => ['nullable', 'array'],
+            'footer_settings.links.*.label' => ['required_with:footer_settings.links', 'string', 'max:80'],
+            'footer_settings.links.*.url' => ['required_with:footer_settings.links', 'string', 'max:255'],
+            'payment_settings' => ['nullable', 'array'],
+            'payment_settings.currency' => ['nullable', 'string', 'size:3'],
+            'payment_settings.stripe_enabled' => ['nullable', 'boolean'],
+            'payment_settings.manual_payments_enabled' => ['nullable', 'boolean'],
+            'payment_settings.invoice_prefix' => ['nullable', 'string', 'max:20'],
+            'signin_settings' => ['nullable', 'array'],
+            'signin_settings.registration_enabled' => ['nullable', 'boolean'],
+            'signin_settings.require_email_verification' => ['nullable', 'boolean'],
+            'tool_overrides' => ['nullable', 'array'],
+            'ad_settings' => ['nullable', 'array'],
+            'ad_settings.enabled' => ['nullable', 'boolean'],
+            'ad_settings.hide_ads_for_pro' => ['nullable', 'boolean'],
+            'ad_settings.adsense_publisher_id' => ['nullable', 'string', 'max:100'],
+            'ad_settings.ads_txt' => ['nullable', 'string', 'max:10000'],
+            'ad_slots' => ['nullable', 'array'],
+            'ad_slots.*.id' => ['required_with:ad_slots', 'string', 'max:80'],
+            'ad_slots.*.name' => ['required_with:ad_slots', 'string', 'max:120'],
+            'ad_slots.*.placement' => ['required_with:ad_slots', 'string', 'in:header,tool_top,tool_bottom,footer,download'],
+            'ad_slots.*.code' => ['nullable', 'string', 'max:10000'],
+            'ad_slots.*.enabled' => ['nullable', 'boolean'],
+            'seo_settings' => ['nullable', 'array'],
+            'seo_settings.title_suffix' => ['nullable', 'string', 'max:100'],
+            'seo_settings.default_description' => ['nullable', 'string', 'max:500'],
+            'seo_settings.default_og_image' => ['nullable', 'string', 'max:500'],
+            'seo_settings.sitemap_enabled' => ['nullable', 'boolean'],
+            'seo_settings.robots_txt' => ['nullable', 'string', 'max:10000'],
+            'seo_pages' => ['nullable', 'array'],
+            'seo_pages.*.path' => ['required_with:seo_pages', 'string', 'max:255'],
+            'seo_pages.*.title' => ['required_with:seo_pages', 'string', 'max:255'],
+            'seo_pages.*.description' => ['nullable', 'string', 'max:500'],
+            'seo_pages.*.noindex' => ['nullable', 'boolean'],
+            'seo_redirects' => ['nullable', 'array'],
+            'seo_redirects.*.from_path' => ['required_with:seo_redirects', 'string', 'max:255'],
+            'seo_redirects.*.to_url' => ['required_with:seo_redirects', 'string', 'max:500'],
+            'seo_redirects.*.status_code' => ['required_with:seo_redirects', 'integer', 'in:301,302'],
+            'seo_redirects.*.enabled' => ['nullable', 'boolean'],
+            'languages' => ['nullable', 'array'],
+            'languages.*.code' => ['required_with:languages', 'string', 'max:12'],
+            'languages.*.name' => ['required_with:languages', 'string', 'max:80'],
+            'languages.*.native_name' => ['nullable', 'string', 'max:80'],
+            'languages.*.rtl' => ['nullable', 'boolean'],
+            'languages.*.enabled' => ['nullable', 'boolean'],
+            'languages.*.is_default' => ['nullable', 'boolean'],
+            'translations' => ['nullable', 'array'],
+            'contact_form' => ['nullable', 'array'],
+            'contact_form.enabled' => ['nullable', 'boolean'],
+            'contact_form.title' => ['nullable', 'string', 'max:160'],
+            'contact_form.subtitle' => ['nullable', 'string', 'max:500'],
+            'contact_form.recipient_email' => ['nullable', 'email', 'max:255'],
+            'contact_form.success_message' => ['nullable', 'string', 'max:500'],
+            'announcement_bar' => ['nullable', 'array'],
+            'announcement_bar.enabled' => ['nullable', 'boolean'],
+            'announcement_bar.text' => ['nullable', 'string', 'max:255'],
+            'announcement_bar.link_text' => ['nullable', 'string', 'max:80'],
+            'announcement_bar.link_url' => ['nullable', 'string', 'max:255'],
+            'announcement_bar.bg_color' => ['nullable', 'string', 'max:20'],
+            'announcement_bar.dismissible' => ['nullable', 'boolean'],
+            'footer_settings' => ['nullable', 'array'],
+            'footer_settings.description' => ['nullable', 'string', 'max:255'],
+            'footer_settings.copyright' => ['nullable', 'string', 'max:255'],
+            'footer_settings.links' => ['nullable', 'array'],
+            'footer_settings.links.*.label' => ['required_with:footer_settings.links', 'string', 'max:80'],
+            'footer_settings.links.*.url' => ['required_with:footer_settings.links', 'string', 'max:255'],
+            'payment_settings' => ['nullable', 'array'],
+            'payment_settings.currency' => ['nullable', 'string', 'size:3'],
+            'payment_settings.stripe_enabled' => ['nullable', 'boolean'],
+            'payment_settings.manual_payments_enabled' => ['nullable', 'boolean'],
+            'payment_settings.invoice_prefix' => ['nullable', 'string', 'max:20'],
+            'signin_settings' => ['nullable', 'array'],
+            'signin_settings.registration_enabled' => ['nullable', 'boolean'],
+            'signin_settings.require_email_verification' => ['nullable', 'boolean'],
+            'tool_overrides' => ['nullable', 'array'],
         ]);
 
         $envUpdates = [
@@ -278,6 +498,84 @@ class AdminDashboardController extends Controller
         }
         if (isset($validated['analytics'])) {
             $dbSettings['analytics'] = $validated['analytics'];
+        }
+        if (isset($validated['ad_settings'])) {
+            $dbSettings['ad_settings'] = $validated['ad_settings'];
+        }
+        if (isset($validated['ad_slots'])) {
+            $dbSettings['ad_slots'] = array_values($validated['ad_slots']);
+        }
+        if (isset($validated['seo_settings'])) {
+            $dbSettings['seo_settings'] = $validated['seo_settings'];
+        }
+        if (isset($validated['seo_pages'])) {
+            $dbSettings['seo_pages'] = array_values($validated['seo_pages']);
+        }
+        if (isset($validated['seo_redirects'])) {
+            $dbSettings['seo_redirects'] = array_values($validated['seo_redirects']);
+        }
+        if (isset($validated['languages'])) {
+            $dbSettings['languages'] = array_values($validated['languages']);
+        }
+        if (isset($validated['translations'])) {
+            $dbSettings['translations'] = $validated['translations'];
+        }
+        if (isset($validated['contact_form'])) {
+            $dbSettings['contact_form'] = $validated['contact_form'];
+        }
+        if (isset($validated['announcement_bar'])) {
+            $dbSettings['announcement_bar'] = $validated['announcement_bar'];
+        }
+        if (isset($validated['footer_settings'])) {
+            $dbSettings['footer_settings'] = $validated['footer_settings'];
+        }
+        if (isset($validated['payment_settings'])) {
+            $dbSettings['payment_settings'] = $validated['payment_settings'];
+        }
+        if (isset($validated['signin_settings'])) {
+            $dbSettings['signin_settings'] = $validated['signin_settings'];
+        }
+        if (isset($validated['tool_overrides'])) {
+            $dbSettings['tool_overrides'] = $validated['tool_overrides'];
+        }
+        if (isset($validated['ad_settings'])) {
+            $dbSettings['ad_settings'] = $validated['ad_settings'];
+        }
+        if (isset($validated['ad_slots'])) {
+            $dbSettings['ad_slots'] = array_values($validated['ad_slots']);
+        }
+        if (isset($validated['seo_settings'])) {
+            $dbSettings['seo_settings'] = $validated['seo_settings'];
+        }
+        if (isset($validated['seo_pages'])) {
+            $dbSettings['seo_pages'] = array_values($validated['seo_pages']);
+        }
+        if (isset($validated['seo_redirects'])) {
+            $dbSettings['seo_redirects'] = array_values($validated['seo_redirects']);
+        }
+        if (isset($validated['languages'])) {
+            $dbSettings['languages'] = array_values($validated['languages']);
+        }
+        if (isset($validated['translations'])) {
+            $dbSettings['translations'] = $validated['translations'];
+        }
+        if (isset($validated['contact_form'])) {
+            $dbSettings['contact_form'] = $validated['contact_form'];
+        }
+        if (isset($validated['announcement_bar'])) {
+            $dbSettings['announcement_bar'] = $validated['announcement_bar'];
+        }
+        if (isset($validated['footer_settings'])) {
+            $dbSettings['footer_settings'] = $validated['footer_settings'];
+        }
+        if (isset($validated['payment_settings'])) {
+            $dbSettings['payment_settings'] = $validated['payment_settings'];
+        }
+        if (isset($validated['signin_settings'])) {
+            $dbSettings['signin_settings'] = $validated['signin_settings'];
+        }
+        if (isset($validated['tool_overrides'])) {
+            $dbSettings['tool_overrides'] = $validated['tool_overrides'];
         }
 
         Setting::setMany($dbSettings);

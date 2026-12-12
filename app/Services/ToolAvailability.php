@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Setting;
 use App\Pdf\BinaryDetector;
 
 class ToolAvailability
@@ -15,7 +16,12 @@ class ToolAvailability
      */
     public function isEnabled(string $slug, array $tool): bool
     {
-        if (! ($tool['enabled'] ?? false)) {
+        $overrides = (array) Setting::getValue('tool_overrides', []);
+        if (isset($overrides[$slug]['enabled'])) {
+            if (! $overrides[$slug]['enabled']) {
+                return false;
+            }
+        } elseif (! ($tool['enabled'] ?? false)) {
             return false;
         }
 
@@ -33,5 +39,15 @@ class ToolAvailability
         }
 
         return $this->detector->hasBinary($requiredBinary);
+    }
+
+    /**
+     * @param  array<string, mixed>  $tool
+     */
+    public function effectiveTier(string $slug, array $tool): string
+    {
+        $overrides = (array) Setting::getValue('tool_overrides', []);
+
+        return (string) ($overrides[$slug]['tier'] ?? ($tool['tier'] ?? 'free'));
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Setting;
 use App\Services\PlanResolver;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -25,6 +26,28 @@ class HandleInertiaRequests extends Middleware
         $planResolver = app(PlanResolver::class);
         $plan = $planResolver->resolve($user);
 
+        $defaults = Setting::defaults();
+        $adSettings = array_merge($defaults['ad_settings'], (array) Setting::getValue('ad_settings', []));
+        $hideAds = ! empty($adSettings['enabled']) && ! empty($adSettings['hide_ads_for_pro']) && $plan === 'pro';
+        $adSlots = (! empty($adSettings['enabled']) && ! $hideAds)
+            ? array_values(array_filter(
+                (array) Setting::getValue('ad_slots', $defaults['ad_slots']),
+                fn ($slot): bool => is_array($slot) && ! empty($slot['enabled']) && filled($slot['code'] ?? ''),
+            ))
+            : [];
+
+        $languages = array_values(array_filter(
+            (array) Setting::getValue('languages', $defaults['languages']),
+            fn ($lang): bool => is_array($lang) && ! empty($lang['enabled']),
+        ));
+        $locale = App::getLocale();
+        $activeLang = collect($languages)->firstWhere('code', $locale) ?? ($languages[0] ?? ['code' => 'en', 'rtl' => false]);
+        $allTranslations = (array) Setting::getValue('translations', $defaults['translations']);
+        $translations = array_merge(
+            (array) ($allTranslations['en'] ?? []),
+            (array) ($allTranslations[$locale] ?? []),
+        );
+
         return [
             ...parent::share($request),
             'auth' => [
@@ -41,8 +64,20 @@ class HandleInertiaRequests extends Middleware
             'plan' => $plan,
             'planLimits' => $planResolver->limits($plan),
             'siteSettings' => [
-                'appearance' => array_merge(Setting::defaults()['appearance'], (array) Setting::getValue('appearance', [])),
-                'cookie_consent' => array_merge(Setting::defaults()['cookie_consent'], (array) Setting::getValue('cookie_consent', [])),
+                'appearance' => array_merge($defaults['appearance'], (array) Setting::getValue('appearance', [])),
+                'cookie_consent' => array_merge($defaults['cookie_consent'], (array) Setting::getValue('cookie_consent', [])),
+                'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
+                'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
+                'ads' => [
+                    'enabled' => ! empty($adSettings['enabled']) && ! $hideAds,
+                    'slots' => $adSlots,
+                ],
+                'localization' => [
+                    'locale' => $locale,
+                    'rtl' => ! empty($activeLang['rtl']),
+                    'languages' => $languages,
+                    'translations' => $translations,
+                ],
             ],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

@@ -43,7 +43,7 @@ class AdminDashboardTest extends TestCase
         $this->actingAs($admin)
             ->get('/admin')
             ->assertOk()
-            ->assertViewHasAll(['stats', 'recentJobs', 'users', 'settings', 'doctor', 'auditLogs', 'adminUser']);
+            ->assertViewHasAll(['stats', 'recentJobs', 'users', 'settings', 'toolsCatalog', 'sales', 'content', 'doctor', 'auditLogs', 'adminUser']);
     }
 
     public function test_admin_can_update_settings(): void
@@ -194,5 +194,227 @@ class AdminDashboardTest extends TestCase
         $this->assertDatabaseHas('audit_logs', [
             'action' => 'audit_log.cleared',
         ]);
+    }
+
+    public function test_ads_seo_and_localization_settings_work_end_to_end(): void
+    {
+        Setting::setMany([
+            'ad_settings' => [
+                'enabled' => true,
+                'hide_ads_for_pro' => true,
+                'adsense_publisher_id' => 'ca-pub-999',
+                'ads_txt' => 'google.com, pub-999, DIRECT, f08c47fec0942fa0',
+            ],
+            'seo_settings' => [
+                'title_suffix' => ' — PDFTools',
+                'default_description' => 'Fast PDF tools',
+                'default_og_image' => '',
+                'sitemap_enabled' => true,
+                'robots_txt' => "User-agent: *\nDisallow: /admin\n",
+            ],
+            'seo_redirects' => [
+                ['from_path' => '/legacy-merge', 'to_url' => '/tools/merge-pdf', 'status_code' => 301, 'enabled' => true],
+            ],
+            'languages' => [
+                ['code' => 'en', 'name' => 'English', 'native_name' => 'English', 'rtl' => false, 'enabled' => true, 'is_default' => true],
+                ['code' => 'ar', 'name' => 'Arabic', 'native_name' => 'العربية', 'rtl' => true, 'enabled' => true, 'is_default' => false],
+            ],
+            'translations' => [
+                'en' => ['nav.tools' => 'Tools'],
+                'ar' => ['nav.tools' => 'الأدوات'],
+            ],
+        ]);
+
+        $this->get('/ads.txt')
+            ->assertOk()
+            ->assertSee('google.com, pub-999, DIRECT, f08c47fec0942fa0');
+
+        $this->get('/robots.txt')
+            ->assertOk()
+            ->assertSee('Disallow: /admin')
+            ->assertSee('Sitemap:');
+
+        $this->get('/sitemap.xml')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/xml; charset=UTF-8')
+            ->assertSee('<urlset', false);
+
+        $this->get('/legacy-merge')
+            ->assertRedirect('/tools/merge-pdf')
+            ->assertStatus(301);
+
+        $this->post('/locale/ar')->assertRedirect();
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('dir="rtl"', false);
+    }
+
+    public function test_content_pages_blog_faq_and_contact_messages_work_end_to_end(): void
+    {
+        $admin = $this->createAdmin();
+
+        // Pages CRUD + public view
+        $this->actingAs($admin)
+            ->postJson('/admin/content/pages', [
+                'title' => 'About PDFTools',
+                'slug' => 'about',
+                'content' => 'Private PDF processing.',
+                'is_published' => true,
+            ])
+            ->assertCreated();
+
+        $this->get('/p/about')->assertOk();
+
+        // Blog Category & Post + public view
+        $catRes = $this->actingAs($admin)
+            ->postJson('/admin/content/blog-categories', [
+                'name' => 'Guides',
+                'slug' => 'guides',
+            ])
+            ->assertCreated();
+
+        $catId = $catRes->json('category.id');
+
+        $this->actingAs($admin)
+            ->postJson('/admin/content/blog-posts', [
+                'title' => 'Merge PDFs Fast',
+                'slug' => 'merge-pdfs-fast',
+                'blog_category_id' => $catId,
+                'content' => 'Step by step guide.',
+                'is_published' => true,
+            ])
+            ->assertCreated();
+
+        $this->get('/blog')->assertOk();
+        $this->get('/blog/merge-pdfs-fast')->assertOk();
+
+        // FAQ + public view
+        $this->actingAs($admin)
+            ->postJson('/admin/content/faqs', [
+                'question' => 'Is it free?',
+                'answer' => 'Yes, core tools are free.',
+                'is_published' => true,
+            ])
+            ->assertCreated();
+
+        $this->get('/faq')->assertOk();
+
+        // Public contact form submission -> admin message inbox
+        $this->get('/contact')->assertOk();
+        $this->post('/contact', [
+            'name' => 'Alice',
+            'email' => 'alice@example.com',
+            'subject' => 'Hello',
+            'message' => 'Great app!',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('contact_messages', [
+            'email' => 'alice@example.com',
+            'is_read' => false,
+        ]);
+    }
+
+    public function test_sales_plans_credits_coupons_taxes_payments_and_tools_work_end_to_end(): void
+    {
+        $admin = $this->createAdmin();
+        $member = User::factory()->create();
+
+        // Create Plan
+        $planRes = $this->actingAs($admin)
+            ->postJson('/admin/sales/plans', [
+                'name' => 'Pro Plan',
+                'price_monthly_cents' => 900,
+                'price_yearly_cents' => 9000,
+                'currency' => 'USD',
+                'jobs_per_day' => 200,
+                'max_file_size_mb' => 100,
+                'max_files_per_job' => 25,
+            ])
+            ->assertCreated();
+        $planId = $planRes->json('plan.id');
+
+        // Assign Member Plan
+        $this->actingAs($admin)
+            ->postJson('/admin/sales/member-plans', [
+                'user_id' => $member->id,
+                'plan_id' => $planId,
+                'billing_cycle' => 'monthly',
+                'status' => 'active',
+            ])
+            ->assertCreated();
+
+        // Create Credit Pack + Record Paid Payment -> fulfills credits to ledger
+        $packRes = $this->actingAs($admin)
+            ->postJson('/admin/sales/credit-packs', [
+                'name' => '100 Credits',
+                'credits' => 100,
+                'price_cents' => 500,
+                'currency' => 'USD',
+            ])
+            ->assertCreated();
+        $packId = $packRes->json('pack.id');
+
+        $this->actingAs($admin)
+            ->postJson('/admin/sales/payments', [
+                'user_id' => $member->id,
+                'credit_pack_id' => $packId,
+                'amount_cents' => 500,
+                'currency' => 'USD',
+                'status' => 'paid',
+                'provider' => 'manual',
+            ])
+            ->assertCreated();
+
+        $this->assertSame(100, $member->fresh()->credits);
+        $this->assertDatabaseHas('credit_ledgers', [
+            'user_id' => $member->id,
+            'delta' => 100,
+            'balance_after' => 100,
+        ]);
+
+        // Adjust Credits directly
+        $this->actingAs($admin)
+            ->postJson('/admin/sales/credit-ledger', [
+                'user_id' => $member->id,
+                'delta' => -25,
+                'reason' => 'Manual adjustment',
+            ])
+            ->assertCreated();
+        $this->assertSame(75, $member->fresh()->credits);
+
+        // Coupon, Regional Price, Tax Rate
+        $this->actingAs($admin)
+            ->postJson('/admin/sales/coupons', [
+                'code' => 'LAUNCH20',
+                'discount_type' => 'percent',
+                'discount_value' => 20,
+            ])
+            ->assertCreated();
+
+        $this->actingAs($admin)
+            ->postJson('/admin/sales/regional-prices', [
+                'plan_id' => $planId,
+                'country_code' => 'IN',
+                'currency' => 'INR',
+                'price_monthly_cents' => 49900,
+                'price_yearly_cents' => 499000,
+            ])
+            ->assertCreated();
+
+        $this->actingAs($admin)
+            ->postJson('/admin/sales/taxes', [
+                'name' => 'GST',
+                'country_code' => 'IN',
+                'rate_percent' => 18,
+            ])
+            ->assertCreated();
+
+        // Tool availability override disables merge-pdf
+        Setting::setMany([
+            'tool_overrides' => [
+                'merge-pdf' => ['enabled' => false, 'tier' => 'pro'],
+            ],
+        ]);
+        $this->get('/tools/merge-pdf')->assertNotFound();
     }
 }
