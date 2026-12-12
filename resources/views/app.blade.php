@@ -3,10 +3,11 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{{ config('app.name', 'PDFPilot') }}</title>
+        <title inertia>{{ config('app.name', 'PDFTools') }}</title>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @inertiaHead
     </head>
-    <body>
-        <div id="app"></div>
+    <body class="antialiased">
+        @inertia
     </body>
 </html>
