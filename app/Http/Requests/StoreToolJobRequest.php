@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Services\PlanResolver;
+use App\Services\ToolAvailability;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Validator;
@@ -94,7 +95,7 @@ class StoreToolJobRequest extends FormRequest
         $slug = (string) $this->route('slug');
         $tool = config("pdftools.tools.{$slug}");
 
-        if (! is_array($tool) || ! ($tool['enabled'] ?? false)) {
+        if (! is_array($tool) || ! app(ToolAvailability::class)->isEnabled($slug, $tool)) {
             abort(404);
         }
 

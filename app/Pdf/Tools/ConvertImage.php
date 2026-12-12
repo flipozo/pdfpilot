@@ -4,7 +4,9 @@ namespace App\Pdf\Tools;
 
 use App\Pdf\Contracts\PdfTool;
 use App\Pdf\ProcessRunner;
+use App\Pdf\PurePhp\GdImageProcessor;
 use App\Pdf\Tools\Concerns\RunsImageMagick;
+use GdImage;
 
 class ConvertImage implements PdfTool
 {
@@ -19,9 +21,13 @@ class ConvertImage implements PdfTool
             $target = 'webp';
         }
 
-        return $this->processImages($this->runner, $inputPaths, $workDir, fn (string $in, string $out): array => [
-            $in,
-            $out,
-        ], $target);
+        return $this->processImagesWithFallback(
+            $this->runner,
+            $inputPaths,
+            $workDir,
+            fn (string $in, string $out): array => [$in, $out],
+            fn (GdImage $image, GdImageProcessor $gd, string $out) => $gd->save($image, $out),
+            $target,
+        );
     }
 }

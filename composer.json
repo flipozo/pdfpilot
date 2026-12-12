@@ -7,10 +7,14 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "barryvdh/laravel-dompdf": "^3.1",
         "inertiajs/inertia-laravel": "*",
         "laravel/cashier": "^16.12",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
+        "setasign/fpdf": "^1.9",
+        "setasign/fpdi": "^2.6",
+        "smalot/pdfparser": "^2.15",
         "spatie/laravel-pdf": "^2.14"
     },
     "require-dev": {

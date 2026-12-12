@@ -51,6 +51,24 @@ Ensure the Laravel scheduler runs every minute via cron (runs `pdftools:cleanup`
 * * * * * cd /path/to/pdfpilot && php artisan schedule:run >> /dev/null 2>&1
 ```
 
+## Shared Hosting (cPanel / Plesk)
+
+To run PDFTools on standard shared hosting without root access or external binaries:
+
+1. Set these values in `.env`:
+   ```env
+   PDFTOOLS_SHARED_HOSTING=true
+   PDFTOOLS_PDF_DRIVER=dompdf
+   QUEUE_CONNECTION=database
+   ```
+   *(Or use `QUEUE_CONNECTION=sync` if cron jobs are not available.)*
+2. **25 tools run in 100% pure PHP** (`ext-gd`, `barryvdh/laravel-dompdf`, `setasign/fpdi`, `smalot/pdfparser`): Merge, Split, Remove/Extract/Organize/Rotate pages, Scan to PDF, JPG/PNG/HTML to PDF, Create PDF, PDF to Text/Markdown, Edit PDF, Add page numbers/watermark, Sign PDF, Edit metadata, Compare PDF, and all 6 Image tools.
+3. The remaining 16 binary-only tools (`compress-pdf`, `ocr-pdf`, `word-to-pdf`, `protect-pdf`, etc.) automatically appear as **Coming soon** on shared hosting.
+4. Add one cPanel cron job every minute to process queued jobs and clean up expired files:
+   ```cron
+   * * * * * cd /home/user/pdfpilot && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1
+   ```
+
 ## Configuration
 
 - **Disabling a tool:** Set `'enabled' => false` on the tool entry in `config/pdftools.php`.

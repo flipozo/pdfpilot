@@ -2,6 +2,7 @@
 
 namespace App\Pdf\Tools\Concerns;
 
+use App\Pdf\BinaryDetector;
 use Spatie\LaravelPdf\Enums\Format;
 use Spatie\LaravelPdf\Facades\Pdf;
 
@@ -9,7 +10,11 @@ trait RendersLaravelPdf
 {
     protected function renderHtmlToPdf(string $html, string $outPath, string $paperSize = 'a4', string $orientation = 'portrait'): string
     {
-        $driver = (string) config('pdftools.pdf_driver', 'browsershot');
+        $configured = (string) config('pdftools.pdf_driver', 'dompdf');
+        $driver = ($configured === 'browsershot' && app(BinaryDetector::class)->isSharedHosting())
+            ? 'dompdf'
+            : $configured;
+
         $format = strtolower($paperSize) === 'letter' ? Format::Letter : Format::A4;
 
         $builder = Pdf::html($html)

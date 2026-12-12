@@ -9,3 +9,9 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('pdftools:cleanup')->everyTenMinutes();
+
+if (config('pdftools.shared_hosting') && config('queue.default') === 'database') {
+    Schedule::command('queue:work --queue=pdf-priority,pdf,default --stop-when-empty --max-time=50')
+        ->everyMinute()
+        ->withoutOverlapping();
+}

@@ -6,6 +6,7 @@ use App\Http\Requests\StoreToolJobRequest;
 use App\Jobs\ProcessToolJob;
 use App\Models\ToolJob;
 use App\Services\QuotaService;
+use App\Services\ToolAvailability;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
@@ -16,10 +17,10 @@ use Inertia\Response;
 
 class ToolController extends Controller
 {
-    public function show(string $slug): Response
+    public function show(string $slug, ToolAvailability $availability): Response
     {
         $tool = config("pdftools.tools.{$slug}");
-        if (! is_array($tool) || ! ($tool['enabled'] ?? false)) {
+        if (! is_array($tool) || ! $availability->isEnabled($slug, $tool)) {
             abort(404);
         }
 
