@@ -4,13 +4,12 @@ namespace App\Pdf\Tools;
 
 use App\Pdf\Concerns\ZipsOutputs;
 use App\Pdf\Contracts\PdfTool;
-use App\Pdf\ProcessRunner;
+use App\Pdf\Tools\Concerns\RunsProcess;
 
 class PdfToJpg implements PdfTool
 {
+    use RunsProcess;
     use ZipsOutputs;
-
-    public function __construct(protected ProcessRunner $runner) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
     {
@@ -27,8 +26,8 @@ class PdfToJpg implements PdfTool
             : '150';
 
         $prefix = $workDir.DIRECTORY_SEPARATOR.'page';
-        $command = [$this->runner->binary('pdftoppm'), "-{$flag}", '-r', $dpi, $input, $prefix];
-        $this->runner->run($command, $workDir, 180);
+        $command = [$this->binary('pdftoppm'), "-{$flag}", '-r', $dpi, $input, $prefix];
+        $this->runProcess($command, $workDir, 180);
 
         $files = glob($workDir.DIRECTORY_SEPARATOR."page-*.{$ext}") ?: [];
         sort($files, SORT_NATURAL);

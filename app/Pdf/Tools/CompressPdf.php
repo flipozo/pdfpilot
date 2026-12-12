@@ -3,11 +3,11 @@
 namespace App\Pdf\Tools;
 
 use App\Pdf\Contracts\PdfTool;
-use App\Pdf\ProcessRunner;
+use App\Pdf\Tools\Concerns\RunsProcess;
 
 class CompressPdf implements PdfTool
 {
-    public function __construct(protected ProcessRunner $runner) {}
+    use RunsProcess;
 
     public function handle(array $inputPaths, array $options, string $workDir): string
     {
@@ -19,8 +19,8 @@ class CompressPdf implements PdfTool
         };
 
         $outPath = $workDir.DIRECTORY_SEPARATOR.'compressed.pdf';
-        $this->runner->run([
-            $this->runner->binary('gs'),
+        $this->runProcess([
+            $this->binary('gs'),
             '-sDEVICE=pdfwrite',
             '-dCompatibilityLevel=1.4',
             "-dPDFSETTINGS={$preset}",

@@ -4,15 +4,16 @@ namespace App\Pdf\Tools;
 
 use App\Pdf\BinaryDetector;
 use App\Pdf\Contracts\PdfTool;
-use App\Pdf\ProcessRunner;
 use App\Pdf\PurePhp\FpdiHelper;
+use App\Pdf\Tools\Concerns\RunsProcess;
 
 class MergePdf implements PdfTool
 {
+    use RunsProcess;
+
     public function __construct(
-        protected ProcessRunner $runner,
         protected BinaryDetector $detector,
-        protected FpdiHelper $fpdi,
+        protected FpdiHelper $fpdi
     ) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
@@ -23,14 +24,14 @@ class MergePdf implements PdfTool
             return $this->fpdi->merge($inputPaths, $outPath);
         }
 
-        $command = [$this->runner->binary('qpdf'), '--empty', '--pages'];
+        $command = [$this->binary('qpdf'), '--empty', '--pages'];
         foreach ($inputPaths as $path) {
             $command[] = $path;
         }
         $command[] = '--';
         $command[] = $outPath;
 
-        $this->runner->run($command, $workDir, 120);
+        $this->runProcess($command, $workDir, 120);
 
         return $outPath;
     }

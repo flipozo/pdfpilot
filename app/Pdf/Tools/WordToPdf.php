@@ -4,12 +4,12 @@ namespace App\Pdf\Tools;
 
 use App\Pdf\Contracts\PdfTool;
 use App\Pdf\Exceptions\EngineException;
-use App\Pdf\ProcessRunner;
+use App\Pdf\Tools\Concerns\RunsProcess;
 use Illuminate\Support\Facades\Http;
 
 class WordToPdf implements PdfTool
 {
-    public function __construct(protected ProcessRunner $runner) {}
+    use RunsProcess;
 
     public function handle(array $inputPaths, array $options, string $workDir): string
     {
@@ -31,8 +31,8 @@ class WordToPdf implements PdfTool
             return $outPath;
         }
 
-        $this->runner->run([
-            $this->runner->binary('soffice'),
+        $this->runProcess([
+            $this->binary('soffice'),
             '--headless',
             '--convert-to',
             'pdf',

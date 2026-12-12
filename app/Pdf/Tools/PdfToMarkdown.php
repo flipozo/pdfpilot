@@ -4,7 +4,6 @@ namespace App\Pdf\Tools;
 
 use App\Pdf\BinaryDetector;
 use App\Pdf\Contracts\PdfTool;
-use App\Pdf\ProcessRunner;
 use App\Pdf\Tools\Concerns\RunsPythonWorker;
 use Smalot\PdfParser\Parser;
 
@@ -13,8 +12,7 @@ class PdfToMarkdown implements PdfTool
     use RunsPythonWorker;
 
     public function __construct(
-        protected ProcessRunner $runner,
-        protected BinaryDetector $detector,
+        protected BinaryDetector $detector
     ) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
@@ -33,7 +31,7 @@ class PdfToMarkdown implements PdfTool
             return $outPath;
         }
 
-        $this->runPython($this->runner, 'pdf-to-markdown', ['--in', $inputPaths[0], '--out', $outPath], 180);
+        $this->runPython('pdf-to-markdown', ['--in', $inputPaths[0], '--out', $outPath], 180);
 
         return $outPath;
     }

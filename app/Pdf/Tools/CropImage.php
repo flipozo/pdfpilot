@@ -3,7 +3,6 @@
 namespace App\Pdf\Tools;
 
 use App\Pdf\Contracts\PdfTool;
-use App\Pdf\ProcessRunner;
 use App\Pdf\PurePhp\GdImageProcessor;
 use App\Pdf\Tools\Concerns\RunsImageMagick;
 use GdImage;
@@ -11,8 +10,6 @@ use GdImage;
 class CropImage implements PdfTool
 {
     use RunsImageMagick;
-
-    public function __construct(protected ProcessRunner $runner) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
     {
@@ -22,7 +19,6 @@ class CropImage implements PdfTool
         $height = max(1, (int) ($options['height'] ?? 500));
 
         return $this->processImagesWithFallback(
-            $this->runner,
             $inputPaths,
             $workDir,
             fn (string $in, string $out): array => [$in, '-crop', "{$width}x{$height}+{$x}+{$y}", '+repage', $out],

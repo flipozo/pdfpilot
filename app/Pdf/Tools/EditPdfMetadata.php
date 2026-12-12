@@ -4,7 +4,6 @@ namespace App\Pdf\Tools;
 
 use App\Pdf\BinaryDetector;
 use App\Pdf\Contracts\PdfTool;
-use App\Pdf\ProcessRunner;
 use App\Pdf\PurePhp\FpdiHelper;
 use App\Pdf\Tools\Concerns\RunsPythonWorker;
 
@@ -13,9 +12,8 @@ class EditPdfMetadata implements PdfTool
     use RunsPythonWorker;
 
     public function __construct(
-        protected ProcessRunner $runner,
         protected BinaryDetector $detector,
-        protected FpdiHelper $fpdi,
+        protected FpdiHelper $fpdi
     ) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
@@ -32,7 +30,7 @@ class EditPdfMetadata implements PdfTool
             return $this->fpdi->editMetadata($inputPaths[0], $outPath, $meta);
         }
 
-        $this->runPython($this->runner, 'edit-metadata', [
+        $this->runPython('edit-metadata', [
             '--in', $inputPaths[0],
             '--out', $outPath,
             '--title', $meta['title'],

@@ -114,4 +114,19 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | One-Click Demo Login
+    |--------------------------------------------------------------------------
+    |
+    | Enables one-click admin and user login buttons on the login screen.
+    | Enabled by default only in local and testing environments.
+    |
+    */
+
+    'one_click_login' => (bool) env(
+        'ONE_CLICK_LOGIN_ENABLED',
+        in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
+    ),
+
 ];

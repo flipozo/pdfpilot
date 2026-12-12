@@ -32,6 +32,7 @@ class HandleInertiaRequests extends Middleware
                     'name' => $user->name,
                     'email' => $user->email,
                     'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+                    'is_admin' => $user->isAdmin(),
                     'plan' => $plan,
                     'plan_label' => $planResolver->limits($plan)['label'],
                 ] : null,

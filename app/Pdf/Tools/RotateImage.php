@@ -3,7 +3,6 @@
 namespace App\Pdf\Tools;
 
 use App\Pdf\Contracts\PdfTool;
-use App\Pdf\ProcessRunner;
 use App\Pdf\PurePhp\GdImageProcessor;
 use App\Pdf\Tools\Concerns\RunsImageMagick;
 use GdImage;
@@ -11,8 +10,6 @@ use GdImage;
 class RotateImage implements PdfTool
 {
     use RunsImageMagick;
-
-    public function __construct(protected ProcessRunner $runner) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
     {
@@ -22,7 +19,6 @@ class RotateImage implements PdfTool
         $flip = (string) ($options['flip'] ?? 'none');
 
         return $this->processImagesWithFallback(
-            $this->runner,
             $inputPaths,
             $workDir,
             function (string $in, string $out) use ($angle, $flip): array {

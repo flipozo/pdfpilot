@@ -4,7 +4,6 @@ namespace App\Pdf\Tools;
 
 use App\Pdf\BinaryDetector;
 use App\Pdf\Contracts\PdfTool;
-use App\Pdf\ProcessRunner;
 use App\Pdf\PurePhp\FpdiHelper;
 use App\Pdf\Tools\Concerns\RunsPythonWorker;
 
@@ -13,9 +12,8 @@ class EditPdf implements PdfTool
     use RunsPythonWorker;
 
     public function __construct(
-        protected ProcessRunner $runner,
         protected BinaryDetector $detector,
-        protected FpdiHelper $fpdi,
+        protected FpdiHelper $fpdi
     ) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
@@ -32,7 +30,7 @@ class EditPdf implements PdfTool
             return $this->fpdi->editText($inputPaths[0], $outPath, $page, $x, $y, $text, $size, $color);
         }
 
-        $this->runPython($this->runner, 'edit-pdf', [
+        $this->runPython('edit-pdf', [
             '--in', $inputPaths[0],
             '--out', $outPath,
             '--page', (string) $page,

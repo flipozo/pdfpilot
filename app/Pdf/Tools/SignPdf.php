@@ -5,7 +5,6 @@ namespace App\Pdf\Tools;
 use App\Pdf\BinaryDetector;
 use App\Pdf\Contracts\PdfTool;
 use App\Pdf\Exceptions\EngineException;
-use App\Pdf\ProcessRunner;
 use App\Pdf\PurePhp\FpdiHelper;
 use App\Pdf\Tools\Concerns\RunsPythonWorker;
 
@@ -14,9 +13,8 @@ class SignPdf implements PdfTool
     use RunsPythonWorker;
 
     public function __construct(
-        protected ProcessRunner $runner,
         protected BinaryDetector $detector,
-        protected FpdiHelper $fpdi,
+        protected FpdiHelper $fpdi
     ) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
@@ -41,7 +39,7 @@ class SignPdf implements PdfTool
             return $this->fpdi->signPdf($pdfPath, $sigPath, $outPath, $page, $x, $y, $width);
         }
 
-        $this->runPython($this->runner, 'sign-pdf', [
+        $this->runPython('sign-pdf', [
             '--in', $pdfPath,
             '--sig', $sigPath,
             '--out', $outPath,

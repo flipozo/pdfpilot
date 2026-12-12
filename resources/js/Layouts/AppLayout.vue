@@ -23,6 +23,7 @@ const mobileOpen = ref(false);
                     <Link href="/pricing" class="hover:text-neutral-900 transition-colors">Pricing</Link>
                     <template v-if="user">
                         <Link href="/dashboard" class="hover:text-neutral-900 transition-colors">Dashboard</Link>
+                        <a v-if="user.is_admin" href="/admin" class="hover:text-neutral-900 transition-colors">Admin</a>
                         <Link href="/profile" class="hover:text-neutral-900 transition-colors">Profile</Link>
                         <Link href="/logout" method="post" as="button" class="hover:text-neutral-900 transition-colors">
                             Log out
@@ -55,6 +56,7 @@ const mobileOpen = ref(false);
                 <Link href="/pricing" class="block py-1.5" @click="mobileOpen = false">Pricing</Link>
                 <template v-if="user">
                     <Link href="/dashboard" class="block py-1.5" @click="mobileOpen = false">Dashboard</Link>
+                    <a v-if="user.is_admin" href="/admin" class="block py-1.5" @click="mobileOpen = false">Admin</a>
                     <Link href="/profile" class="block py-1.5" @click="mobileOpen = false">Profile</Link>
                     <Link href="/logout" method="post" as="button" class="block py-1.5 text-left w-full">Log out</Link>
                 </template>

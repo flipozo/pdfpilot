@@ -7,7 +7,9 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\JobController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\QuickLoginController;
 use App\Http\Controllers\ScanToPdfController;
+use App\Http\Controllers\SocialiteController;
 use App\Http\Controllers\ToolController;
 use Illuminate\Support\Facades\Route;
 
@@ -43,7 +45,17 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/billing', [BillingController::class, 'portal'])->name('billing.portal');
     });
 
-    Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
+    Route::get('/admin', [AdminDashboardController::class, 'index'])
+        ->middleware('role:admin')
+        ->name('admin.dashboard');
 });
 
-require __DIR__.'/auth.php';
+Route::middleware('guest')->group(function (): void {
+    Route::post('/login/quick', QuickLoginController::class)->name('login.quick');
+    Route::get('/auth/{provider}/redirect', [SocialiteController::class, 'redirect'])
+        ->whereIn('provider', ['google', 'github'])
+        ->name('socialite.redirect');
+    Route::get('/auth/{provider}/callback', [SocialiteController::class, 'callback'])
+        ->whereIn('provider', ['google', 'github'])
+        ->name('socialite.callback');
+});

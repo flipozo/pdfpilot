@@ -41,9 +41,29 @@ const form = useForm({
                     <input id="password_confirmation" v-model="form.password_confirmation" type="password" required class="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2 text-sm" />
                 </div>
 
-                <button type="submit" :disabled="form.processing" class="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
+                <button type="submit" :disabled="form.processing" class="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
                     Register
                 </button>
+
+                <div class="pt-2 border-t border-neutral-200 space-y-2.5">
+                    <p class="text-xs font-medium uppercase tracking-wider text-neutral-400 text-center">
+                        Or continue with
+                    </p>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <a
+                            href="/auth/google/redirect"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
+                        >
+                            <span>Google</span>
+                        </a>
+                        <a
+                            href="/auth/github/redirect"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
+                        >
+                            <span>GitHub</span>
+                        </a>
+                    </div>
+                </div>
 
                 <p class="text-center text-sm text-neutral-500">
                     Already registered? <Link href="/login" class="text-blue-600 hover:underline">Log in</Link>

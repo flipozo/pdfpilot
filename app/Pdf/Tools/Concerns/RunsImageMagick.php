@@ -4,12 +4,12 @@ namespace App\Pdf\Tools\Concerns;
 
 use App\Pdf\BinaryDetector;
 use App\Pdf\Concerns\ZipsOutputs;
-use App\Pdf\ProcessRunner;
 use App\Pdf\PurePhp\GdImageProcessor;
 use GdImage;
 
 trait RunsImageMagick
 {
+    use RunsProcess;
     use ZipsOutputs;
 
     /**
@@ -20,7 +20,6 @@ trait RunsImageMagick
      * @param  callable(GdImage, GdImageProcessor, string): void  $gdCallback
      */
     protected function processImagesWithFallback(
-        ProcessRunner $runner,
         array $inputPaths,
         string $workDir,
         callable $buildMagickArgs,
@@ -30,7 +29,7 @@ trait RunsImageMagick
         $hasMagick = app(BinaryDetector::class)->hasBinary('magick');
         $outputs = [];
         $gd = new GdImageProcessor;
-        $magick = $runner->binary('magick');
+        $magick = $this->binary('magick');
 
         foreach ($inputPaths as $index => $inputPath) {
             $ext = $targetExt ?? strtolower(pathinfo($inputPath, PATHINFO_EXTENSION) ?: 'png');
@@ -38,7 +37,7 @@ trait RunsImageMagick
 
             if ($hasMagick) {
                 $args = array_merge([$magick], $buildMagickArgs($inputPath, $outPath));
-                $runner->run($args, $workDir, 120);
+                $this->runProcess($args, $workDir, 120);
             } else {
                 $image = $gd->load($inputPath);
                 $gdCallback($image, $gd, $outPath);

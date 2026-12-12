@@ -5,15 +5,16 @@ namespace App\Pdf\Tools;
 use App\Pdf\BinaryDetector;
 use App\Pdf\Contracts\PdfTool;
 use App\Pdf\Exceptions\EngineException;
-use App\Pdf\ProcessRunner;
 use App\Pdf\PurePhp\FpdiHelper;
+use App\Pdf\Tools\Concerns\RunsProcess;
 
 class RemovePages implements PdfTool
 {
+    use RunsProcess;
+
     public function __construct(
-        protected ProcessRunner $runner,
         protected BinaryDetector $detector,
-        protected FpdiHelper $fpdi,
+        protected FpdiHelper $fpdi
     ) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
@@ -37,7 +38,7 @@ class RemovePages implements PdfTool
             return $this->fpdi->copyPages($input, $keep, $outPath);
         }
 
-        $totalPages = (int) trim($this->runner->run([$this->runner->binary('qpdf'), '--show-npages', $input], $workDir, 30));
+        $totalPages = (int) trim($this->runProcess([$this->binary('qpdf'), '--show-npages', $input], $workDir, 30));
         $toRemove = $this->fpdi->expandPageSpec($pages, $totalPages);
         $keep = array_values(array_diff(range(1, max(1, $totalPages)), $toRemove));
 
@@ -45,8 +46,8 @@ class RemovePages implements PdfTool
             throw new EngineException('Cannot remove all pages from the PDF.');
         }
 
-        $this->runner->run([
-            $this->runner->binary('qpdf'),
+        $this->runProcess([
+            $this->binary('qpdf'),
             $input,
             '--pages',
             $input,

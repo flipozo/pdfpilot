@@ -4,14 +4,15 @@ namespace App\Pdf\Tools;
 
 use App\Pdf\BinaryDetector;
 use App\Pdf\Contracts\PdfTool;
-use App\Pdf\ProcessRunner;
+use App\Pdf\Tools\Concerns\RunsProcess;
 use Smalot\PdfParser\Parser;
 
 class PdfToText implements PdfTool
 {
+    use RunsProcess;
+
     public function __construct(
-        protected ProcessRunner $runner,
-        protected BinaryDetector $detector,
+        protected BinaryDetector $detector
     ) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
@@ -26,14 +27,14 @@ class PdfToText implements PdfTool
             return $outPath;
         }
 
-        $command = [$this->runner->binary('pdftotext')];
+        $command = [$this->binary('pdftotext')];
         if ((bool) ($options['keep_layout'] ?? true)) {
             $command[] = '-layout';
         }
         $command[] = $inputPaths[0];
         $command[] = $outPath;
 
-        $this->runner->run($command, $workDir, 120);
+        $this->runProcess($command, $workDir, 120);
 
         return $outPath;
     }

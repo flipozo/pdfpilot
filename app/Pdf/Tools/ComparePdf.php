@@ -5,7 +5,6 @@ namespace App\Pdf\Tools;
 use App\Pdf\BinaryDetector;
 use App\Pdf\Contracts\PdfTool;
 use App\Pdf\Exceptions\EngineException;
-use App\Pdf\ProcessRunner;
 use App\Pdf\Tools\Concerns\RendersLaravelPdf;
 use App\Pdf\Tools\Concerns\RunsPythonWorker;
 use Smalot\PdfParser\Parser;
@@ -16,8 +15,7 @@ class ComparePdf implements PdfTool
     use RunsPythonWorker;
 
     public function __construct(
-        protected ProcessRunner $runner,
-        protected BinaryDetector $detector,
+        protected BinaryDetector $detector
     ) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
@@ -50,7 +48,7 @@ class ComparePdf implements PdfTool
             return $this->renderHtmlToPdf($html, $outPath);
         }
 
-        $this->runPython($this->runner, 'compare', [
+        $this->runPython('compare', [
             '--in1', $inputPaths[0],
             '--in2', $inputPaths[1],
             '--out', $outPath,

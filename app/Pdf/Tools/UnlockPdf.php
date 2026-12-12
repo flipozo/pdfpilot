@@ -4,11 +4,11 @@ namespace App\Pdf\Tools;
 
 use App\Pdf\Contracts\PdfTool;
 use App\Pdf\Exceptions\EngineException;
-use App\Pdf\ProcessRunner;
+use App\Pdf\Tools\Concerns\RunsProcess;
 
 class UnlockPdf implements PdfTool
 {
-    public function __construct(protected ProcessRunner $runner) {}
+    use RunsProcess;
 
     public function handle(array $inputPaths, array $options, string $workDir): string
     {
@@ -18,8 +18,8 @@ class UnlockPdf implements PdfTool
         }
 
         $outPath = $workDir.DIRECTORY_SEPARATOR.'unlocked.pdf';
-        $this->runner->run([
-            $this->runner->binary('qpdf'),
+        $this->runProcess([
+            $this->binary('qpdf'),
             "--password={$password}",
             '--decrypt',
             $inputPaths[0],

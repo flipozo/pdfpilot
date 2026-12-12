@@ -1,26 +1,29 @@
 <?php
 
-namespace App\Pdf;
+namespace App\Pdf\Tools\Concerns;
 
 use App\Pdf\Exceptions\EngineException;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Log;
-use Symfony\Component\Process\Exception\ProcessTimedOutException;
-use Symfony\Component\Process\Process;
+use Illuminate\Support\Facades\Process;
 
-class ProcessRunner
+trait RunsProcess
 {
     /**
      * Run an external command safely with argument arrays (never shell strings).
      *
      * @param  array<int, string>  $command
      */
-    public function run(array $command, ?string $cwd = null, int $timeout = 120): string
+    protected function runProcess(array $command, ?string $cwd = null, int $timeout = 120): string
     {
-        $process = new Process($command, $cwd);
-        $process->setTimeout($timeout);
+        $pending = Process::timeout($timeout);
+
+        if ($cwd !== null) {
+            $pending = $pending->path($cwd);
+        }
 
         try {
-            $process->run();
+            $result = $pending->run($command);
         } catch (ProcessTimedOutException) {
             Log::warning('PDFTools process timed out', [
                 'binary' => $command[0] ?? 'unknown',
@@ -30,23 +33,23 @@ class ProcessRunner
             throw new EngineException('Processing timed out. Please try a smaller file.');
         }
 
-        if (! $process->isSuccessful()) {
+        if ($result->failed()) {
             Log::error('PDFTools process failed', [
                 'binary' => $command[0] ?? 'unknown',
-                'exit_code' => $process->getExitCode(),
-                'stderr' => mb_substr($process->getErrorOutput(), 0, 500),
+                'exit_code' => $result->exitCode(),
+                'stderr' => mb_substr($result->errorOutput(), 0, 500),
             ]);
 
             throw new EngineException('File processing failed. Please verify the file is valid and try again.');
         }
 
-        return $process->getOutput();
+        return $result->output();
     }
 
     /**
      * Resolve a configured binary path/name from config/pdftools.php.
      */
-    public function binary(string $key): string
+    protected function binary(string $key): string
     {
         return (string) config("pdftools.binaries.{$key}", $key);
     }

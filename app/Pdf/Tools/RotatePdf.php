@@ -5,15 +5,16 @@ namespace App\Pdf\Tools;
 use App\Pdf\BinaryDetector;
 use App\Pdf\Contracts\PdfTool;
 use App\Pdf\Exceptions\EngineException;
-use App\Pdf\ProcessRunner;
 use App\Pdf\PurePhp\FpdiHelper;
+use App\Pdf\Tools\Concerns\RunsProcess;
 
 class RotatePdf implements PdfTool
 {
+    use RunsProcess;
+
     public function __construct(
-        protected ProcessRunner $runner,
         protected BinaryDetector $detector,
-        protected FpdiHelper $fpdi,
+        protected FpdiHelper $fpdi
     ) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
@@ -35,8 +36,8 @@ class RotatePdf implements PdfTool
         }
 
         $rotateSpec = $pages !== '' ? "+{$angle}:{$pages}" : "+{$angle}";
-        $this->runner->run([
-            $this->runner->binary('qpdf'),
+        $this->runProcess([
+            $this->binary('qpdf'),
             $inputPaths[0],
             "--rotate={$rotateSpec}",
             $outPath,

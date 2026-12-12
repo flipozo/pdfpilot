@@ -6,17 +6,17 @@ use App\Pdf\BinaryDetector;
 use App\Pdf\Concerns\ZipsOutputs;
 use App\Pdf\Contracts\PdfTool;
 use App\Pdf\Exceptions\EngineException;
-use App\Pdf\ProcessRunner;
 use App\Pdf\PurePhp\FpdiHelper;
+use App\Pdf\Tools\Concerns\RunsProcess;
 
 class SplitPdf implements PdfTool
 {
+    use RunsProcess;
     use ZipsOutputs;
 
     public function __construct(
-        protected ProcessRunner $runner,
         protected BinaryDetector $detector,
-        protected FpdiHelper $fpdi,
+        protected FpdiHelper $fpdi
     ) {}
 
     public function handle(array $inputPaths, array $options, string $workDir): string
@@ -28,7 +28,7 @@ class SplitPdf implements PdfTool
             return $this->splitPurePhp($input, $mode, $options, $workDir);
         }
 
-        $qpdf = $this->runner->binary('qpdf');
+        $qpdf = $this->binary('qpdf');
 
         if ($mode === 'ranges') {
             $rangesRaw = trim((string) ($options['ranges'] ?? ''));
@@ -45,7 +45,7 @@ class SplitPdf implements PdfTool
                 }
 
                 $out = $workDir.DIRECTORY_SEPARATOR.'split_'.($index + 1).'.pdf';
-                $this->runner->run([$qpdf, $input, '--pages', $input, $range, '--', $out], $workDir, 120);
+                $this->runProcess([$qpdf, $input, '--pages', $input, $range, '--', $out], $workDir, 120);
                 $outputs[] = $out;
             }
 
@@ -54,7 +54,7 @@ class SplitPdf implements PdfTool
 
         $everyN = max(1, (int) ($options['every_n'] ?? 1));
         $pattern = $workDir.DIRECTORY_SEPARATOR.'split_%d.pdf';
-        $this->runner->run([$qpdf, "--split-pages={$everyN}", $input, $pattern], $workDir, 120);
+        $this->runProcess([$qpdf, "--split-pages={$everyN}", $input, $pattern], $workDir, 120);
 
         $files = glob($workDir.DIRECTORY_SEPARATOR.'split_*.pdf') ?: [];
         sort($files, SORT_NATURAL);
