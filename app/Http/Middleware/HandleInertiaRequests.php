@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Setting;
 use App\Services\PlanResolver;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -39,6 +40,10 @@ class HandleInertiaRequests extends Middleware
             ],
             'plan' => $plan,
             'planLimits' => $planResolver->limits($plan),
+            'siteSettings' => [
+                'appearance' => array_merge(Setting::defaults()['appearance'], (array) Setting::getValue('appearance', [])),
+                'cookie_consent' => array_merge(Setting::defaults()['cookie_consent'], (array) Setting::getValue('cookie_consent', [])),
+            ],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

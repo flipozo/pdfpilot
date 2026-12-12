@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\InstallController;
 use App\Http\Controllers\JobController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProfileController;
@@ -12,6 +13,10 @@ use App\Http\Controllers\ScanToPdfController;
 use App\Http\Controllers\SocialiteController;
 use App\Http\Controllers\ToolController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/install', [InstallController::class, 'index'])->name('install.index');
+Route::post('/install/test-db', [InstallController::class, 'testDatabase'])->name('install.test-db');
+Route::post('/install', [InstallController::class, 'store'])->name('install.store');
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
@@ -45,9 +50,17 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/billing', [BillingController::class, 'portal'])->name('billing.portal');
     });
 
-    Route::get('/admin', [AdminDashboardController::class, 'index'])
-        ->middleware('role:admin')
-        ->name('admin.dashboard');
+    Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function (): void {
+        Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::patch('/settings', [AdminDashboardController::class, 'updateSettings'])->name('settings.update');
+        Route::post('/settings/test-email', [AdminDashboardController::class, 'sendTestEmail'])->name('settings.test-email');
+        Route::post('/cleanup', [AdminDashboardController::class, 'runCleanup'])->name('cleanup');
+        Route::patch('/users/{user}/role', [AdminDashboardController::class, 'updateUserRole'])->name('users.role');
+        Route::post('/site-doctor/run', [AdminDashboardController::class, 'runSiteDoctor'])->name('site-doctor.run');
+        Route::post('/system-tools/{action}', [AdminDashboardController::class, 'runSystemTool'])->name('system-tools.run');
+        Route::get('/audit-logs', [AdminDashboardController::class, 'auditLogs'])->name('audit-logs.index');
+        Route::delete('/audit-logs', [AdminDashboardController::class, 'clearAuditLogs'])->name('audit-logs.clear');
+    });
 });
 
 Route::middleware('guest')->group(function (): void {
