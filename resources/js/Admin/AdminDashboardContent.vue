@@ -30,49 +30,83 @@ const TAB_PATHS = {
     overview: '/admin',
     tools: '/admin/tools',
     jobs: '/admin/jobs',
-    'sales-payments': '/admin/sales/payments',
-    'sales-member-plans': '/admin/sales/member-plans',
-    'sales-plans': '/admin/sales/plans',
-    'sales-credit-packs': '/admin/sales/credit-packs',
-    'sales-credit-ledger': '/admin/sales/credit-ledger',
-    'sales-coupons': '/admin/sales/coupons',
-    'sales-regional-prices': '/admin/sales/regional-prices',
-    'sales-taxes': '/admin/sales/taxes',
-    'sales-payment-settings': '/admin/sales/payment-settings',
+    'sales-payments': '/admin/orders',
+    'sales-member-plans': '/admin/member-plans',
+    'sales-plans': '/admin/plans',
+    'sales-credit-packs': '/admin/credit-packs',
+    'sales-credit-ledger': '/admin/credit-ledger',
+    'sales-coupons': '/admin/coupons',
     users: '/admin/users',
-    'users-signin-settings': '/admin/users/sign-in-settings',
-    'content-pages': '/admin/content/pages',
-    'content-media': '/admin/content/media',
-    'content-blog-posts': '/admin/content/blog-posts',
-    'content-blog-categories': '/admin/content/blog-categories',
-    'content-faq': '/admin/content/faq',
-    'content-messages': '/admin/content/messages',
-    'content-contact-form': '/admin/content/contact-form',
-    'content-announcement-bar': '/admin/content/announcement-bar',
-    'content-footer': '/admin/content/footer',
+    'content-pages': '/admin/pages',
+    'content-media': '/admin/media',
+    'content-blog-posts': '/admin/posts/blog-posts',
+    'content-blog-categories': '/admin/posts/blog-categories',
+    'content-faq': '/admin/faq',
+    'content-messages': '/admin/messages',
+    'content-contact-form': '/admin/contact-form',
+    'content-announcement-bar': '/admin/announcement-bar',
+    'content-footer': '/admin/footer',
     'settings-general': '/admin/settings/general',
-    'settings-appearance': '/admin/settings/appearance',
-    'settings-email': '/admin/settings/email',
-    'settings-email-templates': '/admin/settings/email-templates',
+    'settings-email': '/admin/settings/email-configuration/email',
+    'settings-email-templates': '/admin/settings/email-configuration/email-templates',
     'settings-processing-engines': '/admin/settings/processing-engines',
     'settings-spam-protection': '/admin/settings/spam-protection',
     'settings-cookie-consent': '/admin/settings/cookie-consent',
     'settings-analytics': '/admin/settings/analytics',
-    'ads-slots': '/admin/ads/slots',
-    'ads-settings': '/admin/ads/settings',
-    'seo-settings': '/admin/seo/settings',
-    'seo-pages': '/admin/seo/pages',
-    'seo-redirects': '/admin/seo/redirects',
-    'localization-languages': '/admin/localization/languages',
-    'localization-translations': '/admin/localization/translations',
-    'site-doctor': '/admin/system/site-doctor',
-    'system-tools': '/admin/system/tools',
-    'audit-log': '/admin/system/audit-log',
+    'settings-payment': '/admin/settings/payment',
+    'settings-taxes': '/admin/settings/taxes',
+    'settings-signin': '/admin/settings/sign-in',
+    'settings-regional-prices': '/admin/settings/regional-prices',
+    'ads-slots': '/admin/ad-slots',
+    'ads-settings': '/admin/ad-settings',
+    'seo-settings': '/admin/seo-settings',
+    'seo-pages': '/admin/seo-pages',
+    'seo-redirects': '/admin/redirects',
+    'localization-languages': '/admin/languages',
+    'localization-translations': '/admin/translations',
+    'site-doctor': '/admin/site-doctor',
+    'system-tools': '/admin/system-tools',
+    'audit-log': '/admin/audit-log',
 };
 
 const PATH_TO_TAB = {
     ...Object.fromEntries(Object.entries(TAB_PATHS).map(([tab, path]) => [path, tab])),
     '/admin/settings': 'settings-general',
+    '/admin/settings/appearance': 'settings-general',
+    '/admin/settings/email': 'settings-email',
+    '/admin/settings/email-templates': 'settings-email-templates',
+    '/admin/sales/payments': 'sales-payments',
+    '/admin/sales/member-plans': 'sales-member-plans',
+    '/admin/sales/plans': 'sales-plans',
+    '/admin/sales/credit-packs': 'sales-credit-packs',
+    '/admin/sales/credit-ledger': 'sales-credit-ledger',
+    '/admin/sales/coupons': 'sales-coupons',
+    '/admin/regional-prices': 'settings-regional-prices',
+    '/admin/sales/regional-prices': 'settings-regional-prices',
+    '/admin/sales/payment-settings': 'settings-payment',
+    '/admin/sales/taxes': 'settings-taxes',
+    '/admin/users/sign-in-settings': 'settings-signin',
+    '/admin/content/pages': 'content-pages',
+    '/admin/content/media': 'content-media',
+    '/admin/blog-posts': 'content-blog-posts',
+    '/admin/blog-categories': 'content-blog-categories',
+    '/admin/content/blog-posts': 'content-blog-posts',
+    '/admin/content/blog-categories': 'content-blog-categories',
+    '/admin/content/faq': 'content-faq',
+    '/admin/content/messages': 'content-messages',
+    '/admin/content/contact-form': 'content-contact-form',
+    '/admin/content/announcement-bar': 'content-announcement-bar',
+    '/admin/content/footer': 'content-footer',
+    '/admin/ads/slots': 'ads-slots',
+    '/admin/ads/settings': 'ads-settings',
+    '/admin/seo/settings': 'seo-settings',
+    '/admin/seo/pages': 'seo-pages',
+    '/admin/seo/redirects': 'seo-redirects',
+    '/admin/localization/languages': 'localization-languages',
+    '/admin/localization/translations': 'localization-translations',
+    '/admin/system/site-doctor': 'site-doctor',
+    '/admin/system/tools': 'system-tools',
+    '/admin/system/audit-log': 'audit-log',
 };
 
 const resolveTabFromLocation = () => {
@@ -111,14 +145,39 @@ watch(activeTab, (tab) => {
     }
 });
 
+const handleKeydown = (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        const saveTabs = new Set([
+            'content-contact-form',
+            'content-announcement-bar',
+            'content-footer',
+            'ads-slots',
+            'ads-settings',
+            'seo-settings',
+            'seo-pages',
+            'seo-redirects',
+            'localization-languages',
+            'localization-translations',
+        ]);
+        if (sectionGroup.value === 'settings' || saveTabs.has(activeTab.value)) {
+            event.preventDefault();
+            if (!saving.value) {
+                saveSettings();
+            }
+        }
+    }
+};
+
 onMounted(() => {
     window.addEventListener('popstate', syncTabFromLocation);
     window.addEventListener('hashchange', syncTabFromLocation);
+    window.addEventListener('keydown', handleKeydown);
 });
 
 onUnmounted(() => {
     window.removeEventListener('popstate', syncTabFromLocation);
     window.removeEventListener('hashchange', syncTabFromLocation);
+    window.removeEventListener('keydown', handleKeydown);
 });
 
 const form = reactive({
@@ -240,56 +299,6 @@ const form = reactive({
     ),
 });
 
-const breadcrumbs = computed(() => {
-    const labels = {
-        overview: 'Dashboard',
-        tools: 'Tools',
-        jobs: 'Tool Jobs',
-        users: 'Members',
-        'users-signin-settings': 'Users — Sign-in settings',
-        'sales-payments': 'Sales — Payments',
-        'sales-member-plans': 'Sales — Member Plans',
-        'sales-plans': 'Sales — Plans',
-        'sales-credit-packs': 'Sales — Credit Packs',
-        'sales-credit-ledger': 'Sales — Credit Ledger',
-        'sales-coupons': 'Sales — Coupons',
-        'sales-regional-prices': 'Sales — Regional Prices',
-        'sales-taxes': 'Sales — Taxes',
-        'sales-payment-settings': 'Sales — Payment settings',
-        'content-pages': 'Content — Pages',
-        'content-media': 'Content — Media Library',
-        'content-blog-posts': 'Content — Blog Posts',
-        'content-blog-categories': 'Content — Blog Categories',
-        'content-faq': 'Content — FAQ',
-        'content-messages': 'Content — Messages',
-        'content-contact-form': 'Content — Contact form',
-        'content-announcement-bar': 'Content — Announcement bar',
-        'content-footer': 'Content — Footer',
-        'settings-general': 'Settings — General',
-        'settings-appearance': 'Settings — Appearance',
-        'settings-email': 'Settings — E-mail',
-        'settings-email-templates': 'Settings — E-mail templates',
-        'settings-processing-engines': 'Settings — Processing engines',
-        'settings-spam-protection': 'Settings — Spam protection',
-        'settings-cookie-consent': 'Settings — Cookie consent',
-        'settings-analytics': 'Settings — Analytics & custom code',
-        'ads-slots': 'Ads — Ad Slots',
-        'ads-settings': 'Ads — Ad settings',
-        'seo-settings': 'SEO — SEO settings',
-        'seo-pages': 'SEO — Page Titles & Descriptions',
-        'seo-redirects': 'SEO — Redirects',
-        'localization-languages': 'Localization — Languages',
-        'localization-translations': 'Localization — Translations',
-        'site-doctor': 'Site Doctor',
-        'system-tools': 'System tools',
-        'audit-log': 'Audit Log',
-    };
-    return [
-        { label: 'Admin', href: '/admin' },
-        { label: labels[activeTab.value] || 'Overview' },
-    ];
-});
-
 const handleNavigate = (href, event) => {
     if (href.startsWith('#')) {
         event?.preventDefault();
@@ -335,7 +344,7 @@ const sectionGroup = computed(() => {
     const tab = activeTab.value;
     if (tab === 'overview' || tab === 'jobs' || tab === 'tools') return 'overview';
     if (tab.startsWith('sales-')) return 'sales';
-    if (tab === 'users' || tab === 'users-signin-settings') return 'users';
+    if (tab === 'users') return 'users';
     if (tab.startsWith('content-')) return 'content';
     if (tab.startsWith('settings-')) return 'settings';
     if (tab.startsWith('ads-') || tab.startsWith('seo-') || tab.startsWith('localization-')) return 'marketing';
@@ -346,8 +355,8 @@ const sectionGroup = computed(() => {
 <template>
     <AdminLayout
         :current-path="currentPath"
-        :breadcrumbs="breadcrumbs"
         :user="adminUser"
+        :no-padding="sectionGroup === 'settings'"
         @navigate="handleNavigate"
         @logout="handleLogout"
         @profile="handleNavigate('/profile')"
@@ -397,6 +406,7 @@ const sectionGroup = computed(() => {
             v-else-if="sectionGroup === 'settings'"
             :active-tab="activeTab"
             :settings="settings"
+            :sales="sales"
             :admin-user="adminUser"
             :form="form"
             :saving="saving"

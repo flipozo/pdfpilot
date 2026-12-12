@@ -59,12 +59,22 @@ class Setting extends Model
      */
     public static function setMany(array $values): void
     {
-        foreach ($values as $key => $value) {
-            self::query()->updateOrCreate(
-                ['key' => $key],
-                ['value' => json_encode($value)],
-            );
+        if ($values === []) {
+            return;
         }
+
+        $now = now();
+        $rows = [];
+        foreach ($values as $key => $value) {
+            $rows[] = [
+                'key' => (string) $key,
+                'value' => json_encode($value),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        self::query()->upsert($rows, ['key'], ['value', 'updated_at']);
 
         Cache::forget(self::CACHE_KEY);
     }

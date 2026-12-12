@@ -343,69 +343,6 @@ class AdminDashboardController extends Controller
             'signin_settings.registration_enabled' => ['nullable', 'boolean'],
             'signin_settings.require_email_verification' => ['nullable', 'boolean'],
             'tool_overrides' => ['nullable', 'array'],
-            'ad_settings' => ['nullable', 'array'],
-            'ad_settings.enabled' => ['nullable', 'boolean'],
-            'ad_settings.hide_ads_for_pro' => ['nullable', 'boolean'],
-            'ad_settings.adsense_publisher_id' => ['nullable', 'string', 'max:100'],
-            'ad_settings.ads_txt' => ['nullable', 'string', 'max:10000'],
-            'ad_slots' => ['nullable', 'array'],
-            'ad_slots.*.id' => ['required_with:ad_slots', 'string', 'max:80'],
-            'ad_slots.*.name' => ['required_with:ad_slots', 'string', 'max:120'],
-            'ad_slots.*.placement' => ['required_with:ad_slots', 'string', 'in:header,tool_top,tool_bottom,footer,download'],
-            'ad_slots.*.code' => ['nullable', 'string', 'max:10000'],
-            'ad_slots.*.enabled' => ['nullable', 'boolean'],
-            'seo_settings' => ['nullable', 'array'],
-            'seo_settings.title_suffix' => ['nullable', 'string', 'max:100'],
-            'seo_settings.default_description' => ['nullable', 'string', 'max:500'],
-            'seo_settings.default_og_image' => ['nullable', 'string', 'max:500'],
-            'seo_settings.sitemap_enabled' => ['nullable', 'boolean'],
-            'seo_settings.robots_txt' => ['nullable', 'string', 'max:10000'],
-            'seo_pages' => ['nullable', 'array'],
-            'seo_pages.*.path' => ['required_with:seo_pages', 'string', 'max:255'],
-            'seo_pages.*.title' => ['required_with:seo_pages', 'string', 'max:255'],
-            'seo_pages.*.description' => ['nullable', 'string', 'max:500'],
-            'seo_pages.*.noindex' => ['nullable', 'boolean'],
-            'seo_redirects' => ['nullable', 'array'],
-            'seo_redirects.*.from_path' => ['required_with:seo_redirects', 'string', 'max:255'],
-            'seo_redirects.*.to_url' => ['required_with:seo_redirects', 'string', 'max:500'],
-            'seo_redirects.*.status_code' => ['required_with:seo_redirects', 'integer', 'in:301,302'],
-            'seo_redirects.*.enabled' => ['nullable', 'boolean'],
-            'languages' => ['nullable', 'array'],
-            'languages.*.code' => ['required_with:languages', 'string', 'max:12'],
-            'languages.*.name' => ['required_with:languages', 'string', 'max:80'],
-            'languages.*.native_name' => ['nullable', 'string', 'max:80'],
-            'languages.*.rtl' => ['nullable', 'boolean'],
-            'languages.*.enabled' => ['nullable', 'boolean'],
-            'languages.*.is_default' => ['nullable', 'boolean'],
-            'translations' => ['nullable', 'array'],
-            'contact_form' => ['nullable', 'array'],
-            'contact_form.enabled' => ['nullable', 'boolean'],
-            'contact_form.title' => ['nullable', 'string', 'max:160'],
-            'contact_form.subtitle' => ['nullable', 'string', 'max:500'],
-            'contact_form.recipient_email' => ['nullable', 'email', 'max:255'],
-            'contact_form.success_message' => ['nullable', 'string', 'max:500'],
-            'announcement_bar' => ['nullable', 'array'],
-            'announcement_bar.enabled' => ['nullable', 'boolean'],
-            'announcement_bar.text' => ['nullable', 'string', 'max:255'],
-            'announcement_bar.link_text' => ['nullable', 'string', 'max:80'],
-            'announcement_bar.link_url' => ['nullable', 'string', 'max:255'],
-            'announcement_bar.bg_color' => ['nullable', 'string', 'max:20'],
-            'announcement_bar.dismissible' => ['nullable', 'boolean'],
-            'footer_settings' => ['nullable', 'array'],
-            'footer_settings.description' => ['nullable', 'string', 'max:255'],
-            'footer_settings.copyright' => ['nullable', 'string', 'max:255'],
-            'footer_settings.links' => ['nullable', 'array'],
-            'footer_settings.links.*.label' => ['required_with:footer_settings.links', 'string', 'max:80'],
-            'footer_settings.links.*.url' => ['required_with:footer_settings.links', 'string', 'max:255'],
-            'payment_settings' => ['nullable', 'array'],
-            'payment_settings.currency' => ['nullable', 'string', 'size:3'],
-            'payment_settings.stripe_enabled' => ['nullable', 'boolean'],
-            'payment_settings.manual_payments_enabled' => ['nullable', 'boolean'],
-            'payment_settings.invoice_prefix' => ['nullable', 'string', 'max:20'],
-            'signin_settings' => ['nullable', 'array'],
-            'signin_settings.registration_enabled' => ['nullable', 'boolean'],
-            'signin_settings.require_email_verification' => ['nullable', 'boolean'],
-            'tool_overrides' => ['nullable', 'array'],
         ]);
 
         $envUpdates = [
@@ -468,7 +405,7 @@ class AdminDashboardController extends Controller
             }
         }
 
-        $installer->writeEnv($envUpdates);
+        $envChanged = $installer->writeEnv($envUpdates);
 
         $dbSettings = [
             'site_description' => (string) ($validated['site_description'] ?? ''),
@@ -536,7 +473,9 @@ class AdminDashboardController extends Controller
         }
 
         Setting::setMany($dbSettings);
-        Artisan::call('config:clear');
+        if ($envChanged) {
+            Artisan::call('config:clear');
+        }
 
         $this->logAdminActivity($request, 'settings.updated', 'settings', [
             'env_keys' => array_keys($envUpdates),
@@ -818,10 +757,12 @@ class AdminDashboardController extends Controller
             if ($safeCode === '') {
                 continue;
             }
-            File::put(
-                lang_path("{$safeCode}.json"),
-                (string) json_encode($strings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
-            );
+            $path = lang_path("{$safeCode}.json");
+            $encoded = (string) json_encode($strings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+            if (is_file($path) && File::get($path) === $encoded) {
+                continue;
+            }
+            File::put($path, $encoded);
         }
     }
 

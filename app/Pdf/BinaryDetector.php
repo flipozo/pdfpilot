@@ -6,6 +6,9 @@ use Symfony\Component\Process\ExecutableFinder;
 
 class BinaryDetector
 {
+    /** @var array<string, bool> */
+    protected static array $resolved = [];
+
     public function canRunProcesses(): bool
     {
         if (! function_exists('proc_open')) {
@@ -24,9 +27,14 @@ class BinaryDetector
         }
 
         $binary = (string) config("pdftools.binaries.{$key}", $key);
+
+        if (array_key_exists($binary, self::$resolved)) {
+            return self::$resolved[$binary];
+        }
+
         $finder = new ExecutableFinder;
 
-        return $finder->find($binary) !== null || is_executable($binary);
+        return self::$resolved[$binary] = ($finder->find($binary) !== null || is_executable($binary));
     }
 
     public function isSharedHosting(): bool

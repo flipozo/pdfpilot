@@ -13,7 +13,7 @@ import {
     Switch,
     Textarea,
 } from '@flipozo/admin-ui';
-import { CheckCircle2, Plus, Trash2 } from '@lucide/vue';
+import { Save, Plus, Trash2 } from '@lucide/vue';
 
 const props = defineProps({
     activeTab: { type: String, required: true },
@@ -95,14 +95,13 @@ const addTranslationKey = () => {
 <template>
     <!-- Ads: Ad Slots -->
     <div v-if="activeTab === 'ads-slots'" class="space-y-6">
-        <PageHeader title="Ad Slots" description="Manage HTML/AdSense snippets rendered across storefront placements.">
+        <PageHeader title="Ad Slots">
             <template #actions>
                 <Button variant="outline" @click="addAdSlot">
                     <Plus class="w-4 h-4 mr-1.5" />
                     Add Slot
                 </Button>
-                <Button :disabled="saving" @click="emit('save')">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save Slots' }}
                 </Button>
             </template>
@@ -144,10 +143,9 @@ const addTranslationKey = () => {
 
     <!-- Ads: Ad settings -->
     <div v-if="activeTab === 'ads-settings'" class="space-y-6">
-        <PageHeader title="Ad Settings" description="Global advertising controls, Pro ad-free toggle, AdSense ID, and ads.txt.">
+        <PageHeader title="Ad Settings">
             <template #actions>
-                <Button :disabled="saving" @click="emit('save')">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save Ad Settings' }}
                 </Button>
             </template>
@@ -179,10 +177,9 @@ const addTranslationKey = () => {
 
     <!-- SEO: SEO settings -->
     <div v-if="activeTab === 'seo-settings'" class="space-y-6">
-        <PageHeader title="SEO Settings" description="Configure default meta tags, XML sitemap, and robots.txt.">
+        <PageHeader title="SEO Settings">
             <template #actions>
-                <Button :disabled="saving" @click="emit('save')">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save SEO Settings' }}
                 </Button>
             </template>
@@ -213,14 +210,13 @@ const addTranslationKey = () => {
 
     <!-- SEO: Page Titles And Descriptions -->
     <div v-if="activeTab === 'seo-pages'" class="space-y-6">
-        <PageHeader title="Page Titles & Descriptions" description="Override <title>, meta description, and noindex per URL path.">
+        <PageHeader title="Page Titles & Descriptions">
             <template #actions>
                 <Button variant="outline" @click="addSeoPage">
                     <Plus class="w-4 h-4 mr-1.5" />
                     Add Page Rule
                 </Button>
-                <Button :disabled="saving" @click="emit('save')">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save Pages' }}
                 </Button>
             </template>
@@ -256,14 +252,13 @@ const addTranslationKey = () => {
 
     <!-- SEO: Redirects -->
     <div v-if="activeTab === 'seo-redirects'" class="space-y-6">
-        <PageHeader title="URL Redirects" description="Manage 301/302 redirects enforced on incoming GET requests.">
+        <PageHeader title="URL Redirects">
             <template #actions>
                 <Button variant="outline" @click="addSeoRedirect">
                     <Plus class="w-4 h-4 mr-1.5" />
                     Add Redirect
                 </Button>
-                <Button :disabled="saving" @click="emit('save')">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save Redirects' }}
                 </Button>
             </template>
@@ -294,14 +289,13 @@ const addTranslationKey = () => {
 
     <!-- Localization: Languages -->
     <div v-if="activeTab === 'localization-languages'" class="space-y-6">
-        <PageHeader title="Languages" description="Configure supported locales, RTL direction, and default language.">
+        <PageHeader title="Languages">
             <template #actions>
                 <Button variant="outline" @click="addLanguage">
                     <Plus class="w-4 h-4 mr-1.5" />
                     Add Language
                 </Button>
-                <Button :disabled="saving" @click="emit('save')">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save Languages' }}
                 </Button>
             </template>
@@ -336,10 +330,9 @@ const addTranslationKey = () => {
 
     <!-- Localization: Translations -->
     <div v-if="activeTab === 'localization-translations'" class="space-y-6">
-        <PageHeader title="Translations" description="Edit UI translation strings for each configured language.">
+        <PageHeader title="Translations">
             <template #actions>
-                <Button :disabled="saving" @click="emit('save')">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save Translations' }}
                 </Button>
             </template>

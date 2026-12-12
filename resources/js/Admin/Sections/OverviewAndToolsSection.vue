@@ -1,12 +1,8 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import {
     Button,
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-    Input,
+    DataTable,
     PageHeader,
     StatsCard,
     StatusBadge,
@@ -16,7 +12,6 @@ import {
 import {
     Activity,
     AlertTriangle,
-    CheckCircle2,
     FileText,
     LayoutDashboard,
     Settings,
@@ -40,15 +35,42 @@ const toast = useToast();
 const cleaning = ref(false);
 const savingTools = ref(false);
 const toolsList = ref((props.toolsCatalog || []).map((t) => ({ ...t })));
-const toolSearch = ref('');
 
-const filteredTools = computed(() => {
-    const q = toolSearch.value.trim().toLowerCase();
-    if (!q) return toolsList.value;
-    return toolsList.value.filter(
-        (t) => t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q) || t.category.toLowerCase().includes(q),
-    );
-});
+const jobColumns = [
+    { id: 'id', header: 'Job ID', accessorKey: 'id', sortable: true },
+    { id: 'tool', header: 'Tool', accessorKey: 'tool', sortable: true },
+    { id: 'status', header: 'Status', accessorKey: 'status', sortable: true },
+    { id: 'plan', header: 'Plan', accessorKey: 'plan', sortable: true },
+    { id: 'tier', header: 'Tier', accessorKey: 'tier', sortable: true },
+    { id: 'created_at', header: 'Created', accessorKey: 'created_at', sortable: true },
+];
+
+const toolColumns = [
+    { id: 'name', header: 'Tool', accessorKey: 'name', sortable: true },
+    { id: 'category', header: 'Category', accessorKey: 'category', sortable: true },
+    { id: 'tier', header: 'Tier', accessorKey: 'tier', sortable: true },
+    { id: 'requires_binary', header: 'Binary', accessorKey: 'requires_binary', sortable: true },
+    { id: 'enabled', header: 'Enabled', accessorKey: 'enabled', align: 'right', sortable: true },
+];
+
+const toolFilters = [
+    {
+        key: 'enabled',
+        label: 'Status',
+        options: [
+            { label: 'Active', value: 'true' },
+            { label: 'Inactive', value: 'false' },
+        ],
+    },
+    {
+        key: 'tier',
+        label: 'Tier',
+        options: [
+            { label: 'Free', value: 'free' },
+            { label: 'Pro', value: 'pro' },
+        ],
+    },
+];
 
 const runCleanup = async () => {
     cleaning.value = true;
@@ -92,10 +114,7 @@ const saveToolOverrides = async () => {
 <template>
     <!-- Overview -->
     <div v-if="activeTab === 'overview'" class="space-y-6">
-        <PageHeader
-            title="Admin Overview"
-            description="System metrics, active processing, and recent PDFTools jobs."
-        >
+        <PageHeader title="Admin Overview">
             <template #actions>
                 <Button variant="outline" @click="emit('navigate-tab', 'settings-general')">
                     <Settings class="w-4 h-4 mr-1.5" />
@@ -117,141 +136,106 @@ const saveToolOverrides = async () => {
             <StatsCard title="Configured Tools" :value="stats.total_tools" :icon="Wrench" />
         </div>
 
-        <Card>
-            <CardHeader>
-                <CardTitle>Recent Tool Jobs</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
-                        <thead class="border-b text-muted-foreground">
-                            <tr>
-                                <th class="py-2.5 pr-4">Job ID</th>
-                                <th class="py-2.5 pr-4">Tool</th>
-                                <th class="py-2.5 pr-4">Status</th>
-                                <th class="py-2.5 pr-4">Plan</th>
-                                <th class="py-2.5 pr-4">Tier</th>
-                                <th class="py-2.5">Created</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y">
-                            <tr v-for="job in recentJobs" :key="job.id">
-                                <td class="py-2.5 pr-4 font-mono text-xs">{{ job.id }}</td>
-                                <td class="py-2.5 pr-4 font-medium">{{ job.tool }}</td>
-                                <td class="py-2.5 pr-4">
-                                    <StatusBadge :status="jobStatusMap(job.status)" :label="job.status" />
-                                </td>
-                                <td class="py-2.5 pr-4">{{ job.plan }}</td>
-                                <td class="py-2.5 pr-4">{{ job.tier }}</td>
-                                <td class="py-2.5 text-xs text-muted-foreground">{{ job.created_at }}</td>
-                            </tr>
-                            <tr v-if="recentJobs.length === 0">
-                                <td colspan="6" class="py-6 text-center text-muted-foreground">
-                                    No jobs recorded yet.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </CardContent>
-        </Card>
+        <div class="space-y-3">
+            <h2 class="text-base font-semibold text-title">Recent Tool Jobs</h2>
+            <DataTable
+                :rows="recentJobs"
+                :columns="jobColumns"
+                :get-row-id="(row) => String(row.id)"
+                :show-toolbar="false"
+                empty-title="No jobs recorded yet"
+                empty-description="Processed PDF and image jobs will appear here."
+            >
+                <template #cell-id="{ row }">
+                    <span class="font-mono text-xs">{{ row.id }}</span>
+                </template>
+                <template #cell-tool="{ row }">
+                    <span class="font-medium">{{ row.tool }}</span>
+                </template>
+                <template #cell-status="{ row }">
+                    <StatusBadge :status="jobStatusMap(row.status)" :label="row.status" />
+                </template>
+                <template #cell-created_at="{ row }">
+                    <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>
+                </template>
+            </DataTable>
+        </div>
     </div>
 
     <!-- Jobs -->
     <div v-if="activeTab === 'jobs'" class="space-y-6">
-        <PageHeader title="Tool Jobs" description="Recent PDF & image processing jobs across all users and guests.">
+        <PageHeader title="Tool Jobs">
             <template #actions>
                 <Button @click="runCleanup" :disabled="cleaning">
-                    <Trash2 class="w-4 h-4 mr-1.5" />
+                    <Trash2 />
                     {{ cleaning ? 'Cleaning...' : 'Cleanup Expired Jobs' }}
                 </Button>
             </template>
         </PageHeader>
 
-        <Card>
-            <CardContent class="pt-6">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
-                        <thead class="border-b text-muted-foreground">
-                            <tr>
-                                <th class="py-2.5 pr-4">Job ID</th>
-                                <th class="py-2.5 pr-4">Tool</th>
-                                <th class="py-2.5 pr-4">Status</th>
-                                <th class="py-2.5 pr-4">Plan</th>
-                                <th class="py-2.5 pr-4">Tier</th>
-                                <th class="py-2.5">Created</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y">
-                            <tr v-for="job in recentJobs" :key="job.id">
-                                <td class="py-2.5 pr-4 font-mono text-xs">{{ job.id }}</td>
-                                <td class="py-2.5 pr-4 font-medium">{{ job.tool }}</td>
-                                <td class="py-2.5 pr-4">
-                                    <StatusBadge :status="jobStatusMap(job.status)" :label="job.status" />
-                                </td>
-                                <td class="py-2.5 pr-4">{{ job.plan }}</td>
-                                <td class="py-2.5 pr-4">{{ job.tier }}</td>
-                                <td class="py-2.5 text-xs text-muted-foreground">{{ job.created_at }}</td>
-                            </tr>
-                            <tr v-if="recentJobs.length === 0">
-                                <td colspan="6" class="py-6 text-center text-muted-foreground">
-                                    No jobs recorded yet.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </CardContent>
-        </Card>
+        <DataTable
+            :rows="recentJobs"
+            :columns="jobColumns"
+            :get-row-id="(row) => String(row.id)"
+            search-placeholder="Search jobs by ID, tool, or status..."
+            empty-title="No jobs recorded yet"
+            empty-description="Processed PDF and image jobs will appear here."
+        >
+            <template #cell-id="{ row }">
+                <span class="font-mono text-xs">{{ row.id }}</span>
+            </template>
+            <template #cell-tool="{ row }">
+                <span class="font-medium">{{ row.tool }}</span>
+            </template>
+            <template #cell-status="{ row }">
+                <StatusBadge :status="jobStatusMap(row.status)" :label="row.status" />
+            </template>
+            <template #cell-created_at="{ row }">
+                <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>
+            </template>
+        </DataTable>
     </div>
 
     <!-- Tools Catalog Management -->
     <div v-if="activeTab === 'tools'" class="space-y-6">
-        <PageHeader title="Tools" description="Enable/disable PDF & image tools and configure Free vs Pro tier access.">
+        <PageHeader title="All Tools">
             <template #actions>
-                <Button :disabled="savingTools" @click="saveToolOverrides">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="savingTools" @click="saveToolOverrides">
                     {{ savingTools ? 'Saving...' : 'Save Tools' }}
                 </Button>
             </template>
         </PageHeader>
 
-        <Card>
-            <CardContent class="pt-6 space-y-4">
-                <Input v-model="toolSearch" placeholder="Search 41 tools by name, slug, or category..." class="sm:max-w-sm" />
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
-                        <thead class="border-b text-muted-foreground">
-                            <tr>
-                                <th class="py-2 pr-4">Tool</th>
-                                <th class="py-2 pr-4">Category</th>
-                                <th class="py-2 pr-4">Tier</th>
-                                <th class="py-2 pr-4">Binary</th>
-                                <th class="py-2 text-right">Enabled</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y">
-                            <tr v-for="t in filteredTools" :key="t.slug">
-                                <td class="py-2.5 pr-4">
-                                    <p class="font-medium">{{ t.name }}</p>
-                                    <p class="text-xs font-mono text-muted-foreground">{{ t.slug }}</p>
-                                </td>
-                                <td class="py-2.5 pr-4 text-xs uppercase">{{ t.category }}</td>
-                                <td class="py-2.5 pr-4">
-                                    <select v-model="t.tier" class="rounded-md border border-input bg-background px-2 py-1 text-xs">
-                                        <option value="free">free</option>
-                                        <option value="pro">pro</option>
-                                    </select>
-                                </td>
-                                <td class="py-2.5 pr-4 font-mono text-xs text-muted-foreground">{{ t.requires_binary || 'Pure PHP' }}</td>
-                                <td class="py-2.5 text-right">
-                                    <Switch v-model="t.enabled" />
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+        <DataTable
+            :rows="toolsList"
+            :columns="toolColumns"
+            :filters="toolFilters"
+            :get-row-id="(row) => row.slug"
+            :page-size="50"
+            search-placeholder="Search tools by name, slug, or category..."
+            empty-title="No tools found"
+        >
+            <template #cell-name="{ row }">
+                <div>
+                    <p class="font-medium">{{ row.name }}</p>
+                    <p class="text-xs font-mono text-muted-foreground">{{ row.slug }}</p>
                 </div>
-            </CardContent>
-        </Card>
+            </template>
+            <template #cell-category="{ row }">
+                <span class="text-xs uppercase">{{ row.category }}</span>
+            </template>
+            <template #cell-tier="{ row }">
+                <select v-model="row.tier" class="rounded-md border border-input bg-background px-2 py-1 text-xs">
+                    <option value="free">free</option>
+                    <option value="pro">pro</option>
+                </select>
+            </template>
+            <template #cell-requires_binary="{ row }">
+                <span class="font-mono text-xs text-muted-foreground">{{ row.requires_binary || 'Pure PHP' }}</span>
+            </template>
+            <template #cell-enabled="{ row }">
+                <Switch v-model="row.enabled" />
+            </template>
+        </DataTable>
     </div>
 </template>

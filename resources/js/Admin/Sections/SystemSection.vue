@@ -7,6 +7,7 @@ import {
     CardContent,
     CardHeader,
     CardTitle,
+    DataTable,
     Input,
     PageHeader,
     StatsCard,
@@ -43,6 +44,27 @@ const logActionFilter = ref('');
 const doctorReport = ref(props.doctor);
 const auditLogRows = ref(props.auditLogs);
 const backupsList = ref((props.backups || []).map((b) => ({ ...b })));
+
+const doctorColumns = [
+    { id: 'category', header: 'Category', accessorKey: 'category', sortable: true },
+    { id: 'label', header: 'Check', accessorKey: 'label', sortable: true },
+    { id: 'status', header: 'Status', accessorKey: 'status', sortable: true },
+    { id: 'detail', header: 'Details', accessorKey: 'detail', sortable: false },
+];
+
+const backupColumns = [
+    { id: 'name', header: 'Archive', accessorKey: 'name', sortable: true },
+    { id: 'size', header: 'Size', accessorKey: 'size', sortable: true },
+    { id: 'last_modified', header: 'Created', accessorKey: 'last_modified', sortable: true },
+];
+
+const auditLogColumns = [
+    { id: 'action', header: 'Action', accessorKey: 'action', sortable: true },
+    { id: 'target', header: 'Target', accessorKey: 'target', sortable: true },
+    { id: 'actor', header: 'Actor', accessorKey: 'actor', sortable: true },
+    { id: 'ip_address', header: 'IP', accessorKey: 'ip_address', sortable: true },
+    { id: 'created_at', header: 'Timestamp', accessorKey: 'created_at', sortable: true },
+];
 
 const doctorStatusMap = (status) => {
     if (status === 'pass') return 'success';
@@ -192,10 +214,7 @@ watch(() => props.activeTab, (tab) => {
 <template>
     <!-- Site Doctor -->
     <div v-if="activeTab === 'site-doctor'" class="space-y-6">
-        <PageHeader
-            title="Site Doctor"
-            :description="`Health diagnostics checked at ${doctorReport.checked_at}`"
-        >
+        <PageHeader title="Site Doctor">
             <template #actions>
                 <Button :disabled="runningDoctor" @click="runSiteDoctor">
                     <Heart class="w-4 h-4 mr-1.5" />
@@ -210,40 +229,31 @@ watch(() => props.activeTab, (tab) => {
             <StatsCard title="Failed Checks" :value="doctorReport.summary.failed" trend="down" :icon="AlertTriangle" />
         </div>
 
-        <Card>
-            <CardContent class="pt-6">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
-                        <thead class="border-b text-muted-foreground">
-                            <tr>
-                                <th class="py-2.5 pr-4">Category</th>
-                                <th class="py-2.5 pr-4">Check</th>
-                                <th class="py-2.5 pr-4">Status</th>
-                                <th class="py-2.5">Details</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y">
-                            <tr v-for="check in doctorReport.checks" :key="check.id">
-                                <td class="py-2.5 pr-4 text-xs uppercase text-muted-foreground">{{ check.category }}</td>
-                                <td class="py-2.5 pr-4 font-medium">{{ check.label }}</td>
-                                <td class="py-2.5 pr-4">
-                                    <StatusBadge :status="doctorStatusMap(check.status)" :label="check.status" />
-                                </td>
-                                <td class="py-2.5 text-muted-foreground">{{ check.detail }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </CardContent>
-        </Card>
+        <DataTable
+            :rows="doctorReport.checks"
+            :columns="doctorColumns"
+            :get-row-id="(row) => String(row.id)"
+            :show-toolbar="false"
+            empty-title="No diagnostics run yet"
+        >
+            <template #cell-category="{ row }">
+                <span class="text-xs uppercase text-muted-foreground">{{ row.category }}</span>
+            </template>
+            <template #cell-label="{ row }">
+                <span class="font-medium">{{ row.label }}</span>
+            </template>
+            <template #cell-status="{ row }">
+                <StatusBadge :status="doctorStatusMap(row.status)" :label="row.status" />
+            </template>
+            <template #cell-detail="{ row }">
+                <span class="text-muted-foreground">{{ row.detail }}</span>
+            </template>
+        </DataTable>
     </div>
 
     <!-- System tools -->
     <div v-if="activeTab === 'system-tools'" class="space-y-6">
-        <PageHeader
-            title="System tools"
-            description="One-click maintenance, cache optimization, queue recovery, and log cleanup."
-        />
+        <PageHeader title="System tools" />
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card v-for="tool in systemToolActions" :key="tool.id">
@@ -268,37 +278,31 @@ watch(() => props.activeTab, (tab) => {
             </Card>
         </div>
 
-        <Card v-if="backupsList.length > 0">
-            <CardHeader>
-                <CardTitle>Backup Archives (Spatie Laravel Backup)</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <table class="w-full text-sm text-left">
-                    <thead class="border-b text-muted-foreground">
-                        <tr>
-                            <th class="py-2 pr-4">Archive</th>
-                            <th class="py-2 pr-4">Size</th>
-                            <th class="py-2">Created</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y">
-                        <tr v-for="b in backupsList" :key="b.name">
-                            <td class="py-2 pr-4 font-mono text-xs">{{ b.name }}</td>
-                            <td class="py-2 pr-4 font-mono text-xs">{{ (b.size / 1024).toFixed(1) }} KB</td>
-                            <td class="py-2 text-xs text-muted-foreground">{{ b.last_modified }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </CardContent>
-        </Card>
+        <div v-if="backupsList.length > 0" class="space-y-3">
+            <h2 class="text-base font-semibold text-title">Backup Archives (Spatie Laravel Backup)</h2>
+            <DataTable
+                :rows="backupsList"
+                :columns="backupColumns"
+                :get-row-id="(row) => row.name"
+                :show-toolbar="false"
+                empty-title="No backup archives"
+            >
+                <template #cell-name="{ row }">
+                    <span class="font-mono text-xs">{{ row.name }}</span>
+                </template>
+                <template #cell-size="{ row }">
+                    <span class="font-mono text-xs">{{ (row.size / 1024).toFixed(1) }} KB</span>
+                </template>
+                <template #cell-last_modified="{ row }">
+                    <span class="text-xs text-muted-foreground">{{ row.last_modified }}</span>
+                </template>
+            </DataTable>
+        </div>
     </div>
 
     <!-- Audit Log -->
     <div v-if="activeTab === 'audit-log'" class="space-y-6">
-        <PageHeader
-            title="Audit Log"
-            description="Track admin settings changes, role updates, diagnostics, and system tool runs."
-        >
+        <PageHeader title="Audit Log">
             <template #actions>
                 <Button variant="outline" :disabled="loadingLogs" @click="refreshAuditLogs">
                     <RefreshCw class="w-4 h-4 mr-1.5" />
@@ -335,35 +339,26 @@ watch(() => props.activeTab, (tab) => {
                     <Button variant="outline" size="sm" @click="refreshAuditLogs">Filter</Button>
                 </div>
 
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
-                        <thead class="border-b text-muted-foreground">
-                            <tr>
-                                <th class="py-2.5 pr-4">Action</th>
-                                <th class="py-2.5 pr-4">Target</th>
-                                <th class="py-2.5 pr-4">Actor</th>
-                                <th class="py-2.5 pr-4">IP</th>
-                                <th class="py-2.5">Timestamp</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y">
-                            <tr v-for="log in auditLogRows" :key="log.id">
-                                <td class="py-2.5 pr-4">
-                                    <Badge variant="secondary">{{ log.action }}</Badge>
-                                </td>
-                                <td class="py-2.5 pr-4 font-mono text-xs">{{ log.target || '—' }}</td>
-                                <td class="py-2.5 pr-4">{{ log.actor }}</td>
-                                <td class="py-2.5 pr-4 font-mono text-xs text-muted-foreground">{{ log.ip_address || '—' }}</td>
-                                <td class="py-2.5 text-xs text-muted-foreground">{{ log.created_at }}</td>
-                            </tr>
-                            <tr v-if="auditLogRows.length === 0">
-                                <td colspan="5" class="py-6 text-center text-muted-foreground">
-                                    No audit log entries yet.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <DataTable
+                    :rows="auditLogRows"
+                    :columns="auditLogColumns"
+                    :get-row-id="(row) => String(row.id)"
+                    :show-toolbar="false"
+                    empty-title="No audit log entries yet"
+                >
+                    <template #cell-action="{ row }">
+                        <Badge variant="secondary">{{ row.action }}</Badge>
+                    </template>
+                    <template #cell-target="{ row }">
+                        <span class="font-mono text-xs">{{ row.target || '—' }}</span>
+                    </template>
+                    <template #cell-ip_address="{ row }">
+                        <span class="font-mono text-xs text-muted-foreground">{{ row.ip_address || '—' }}</span>
+                    </template>
+                    <template #cell-created_at="{ row }">
+                        <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>
+                    </template>
+                </DataTable>
             </CardContent>
         </Card>
     </div>

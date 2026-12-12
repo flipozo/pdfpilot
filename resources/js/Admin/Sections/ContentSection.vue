@@ -5,6 +5,7 @@ import {
     Button,
     Card,
     CardContent,
+    DataTable,
     FormField,
     FormSection,
     Input,
@@ -14,7 +15,7 @@ import {
     Textarea,
     useToast,
 } from '@flipozo/admin-ui';
-import { CheckCircle2, Plus, Trash2 } from '@lucide/vue';
+import { Save, Plus, Trash2 } from '@lucide/vue';
 import { apiRequest, getXsrfToken } from '../api';
 
 const props = defineProps({
@@ -61,10 +62,10 @@ const createPage = async () => {
     }
 };
 
-const deletePage = async (id, idx) => {
+const deletePage = async (id) => {
     try {
         await apiRequest(`/admin/content/pages/${id}`, 'DELETE');
-        pagesList.value.splice(idx, 1);
+        pagesList.value = pagesList.value.filter((p) => p.id !== id);
         toast.success('Page deleted');
     } catch (err) {
         toast.error('Failed to delete page', err.message);
@@ -82,10 +83,10 @@ const createCategory = async () => {
     }
 };
 
-const deleteCategory = async (id, idx) => {
+const deleteCategory = async (id) => {
     try {
         await apiRequest(`/admin/content/blog-categories/${id}`, 'DELETE');
-        categoriesList.value.splice(idx, 1);
+        categoriesList.value = categoriesList.value.filter((c) => c.id !== id);
         toast.success('Category deleted');
     } catch (err) {
         toast.error('Failed to delete category', err.message);
@@ -106,10 +107,10 @@ const createPost = async () => {
     }
 };
 
-const deletePost = async (id, idx) => {
+const deletePost = async (id) => {
     try {
         await apiRequest(`/admin/content/blog-posts/${id}`, 'DELETE');
-        postsList.value.splice(idx, 1);
+        postsList.value = postsList.value.filter((p) => p.id !== id);
         toast.success('Post deleted');
     } catch (err) {
         toast.error('Failed to delete post', err.message);
@@ -189,21 +190,45 @@ const handleMediaUpload = async (event) => {
     }
 };
 
-const deleteMediaItem = async (id, idx) => {
+const deleteMediaItem = async (id) => {
     try {
         await apiRequest(`/admin/media/${id}`, 'DELETE');
-        mediaList.value.splice(idx, 1);
+        mediaList.value = mediaList.value.filter((m) => m.id !== id);
         toast.success('Media deleted');
     } catch (err) {
         toast.error('Failed to delete media', err.message);
     }
 };
+
+const pageColumns = [
+    { id: 'title', header: 'Title', accessorKey: 'title', sortable: true },
+    { id: 'slug', header: 'URL', accessorKey: 'slug', sortable: true },
+    { id: 'is_published', header: 'Status', accessorKey: 'is_published', sortable: true },
+];
+
+const mediaColumns = [
+    { id: 'file_name', header: 'File', accessorKey: 'file_name', sortable: true },
+    { id: 'mime_type', header: 'Type', accessorKey: 'mime_type', sortable: true },
+    { id: 'size', header: 'Size', accessorKey: 'size', sortable: true },
+    { id: 'url', header: 'URL', accessorKey: 'url', sortable: false },
+];
+
+const postColumns = [
+    { id: 'title', header: 'Title', accessorKey: 'title', sortable: true },
+    { id: 'category', header: 'Category', accessorFn: (row) => row.category?.name || '—', sortable: true },
+    { id: 'is_published', header: 'Status', accessorKey: 'is_published', sortable: true },
+];
+
+const categoryColumns = [
+    { id: 'name', header: 'Name', accessorKey: 'name', sortable: true },
+    { id: 'slug', header: 'Slug', accessorKey: 'slug', sortable: true },
+];
 </script>
 
 <template>
     <!-- Content: Pages -->
     <div v-if="activeTab === 'content-pages'" class="space-y-6">
-        <PageHeader title="Pages" description="Create custom static pages accessible at /p/{slug}." />
+        <PageHeader title="Pages" />
 
         <FormSection title="Create Page" description="Published pages are immediately live on the storefront.">
             <div class="grid sm:grid-cols-2 gap-3">
@@ -232,44 +257,33 @@ const deleteMediaItem = async (id, idx) => {
             </div>
         </FormSection>
 
-        <Card>
-            <CardContent class="pt-6">
-                <table class="w-full text-sm text-left">
-                    <thead class="border-b text-muted-foreground">
-                        <tr>
-                            <th class="py-2 pr-4">Title</th>
-                            <th class="py-2 pr-4">URL</th>
-                            <th class="py-2 pr-4">Status</th>
-                            <th class="py-2 text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y">
-                        <tr v-for="(p, idx) in pagesList" :key="p.id">
-                            <td class="py-2.5 pr-4 font-medium">{{ p.title }}</td>
-                            <td class="py-2.5 pr-4 font-mono text-xs">
-                                <a :href="`/p/${p.slug}`" target="_blank" class="underline">/p/{{ p.slug }}</a>
-                            </td>
-                            <td class="py-2.5 pr-4">
-                                <StatusBadge :status="p.is_published ? 'success' : 'neutral'" :label="p.is_published ? 'Published' : 'Draft'" />
-                            </td>
-                            <td class="py-2.5 text-right">
-                                <Button variant="ghost" size="sm" @click="deletePage(p.id, idx)">
-                                    <Trash2 class="w-4 h-4 text-destructive" />
-                                </Button>
-                            </td>
-                        </tr>
-                        <tr v-if="pagesList.length === 0">
-                            <td colspan="4" class="py-6 text-center text-muted-foreground">No custom pages yet.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </CardContent>
-        </Card>
+        <DataTable
+            :rows="pagesList"
+            :columns="pageColumns"
+            :get-row-id="(row) => String(row.id)"
+            search-placeholder="Search pages..."
+            empty-title="No custom pages yet"
+        >
+            <template #cell-title="{ row }">
+                <span class="font-medium">{{ row.title }}</span>
+            </template>
+            <template #cell-slug="{ row }">
+                <a :href="`/p/${row.slug}`" target="_blank" class="font-mono text-xs underline">/p/{{ row.slug }}</a>
+            </template>
+            <template #cell-is_published="{ row }">
+                <StatusBadge :status="row.is_published ? 'success' : 'neutral'" :label="row.is_published ? 'Published' : 'Draft'" />
+            </template>
+            <template #actions="{ row }">
+                <Button variant="ghost" size="sm" @click="deletePage(row.id)">
+                    <Trash2 class="text-destructive" />
+                </Button>
+            </template>
+        </DataTable>
     </div>
 
     <!-- Content: Media Library -->
     <div v-if="activeTab === 'content-media'" class="space-y-6">
-        <PageHeader title="Media Library" description="Powered by Spatie Laravel Media Library. Upload and manage reusable assets.">
+        <PageHeader title="Media Library">
             <template #actions>
                 <label class="inline-flex items-center gap-2 rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium cursor-pointer hover:opacity-90">
                     <Plus class="w-4 h-4" />
@@ -279,44 +293,36 @@ const deleteMediaItem = async (id, idx) => {
             </template>
         </PageHeader>
 
-        <Card>
-            <CardContent class="pt-6">
-                <table class="w-full text-sm text-left">
-                    <thead class="border-b text-muted-foreground">
-                        <tr>
-                            <th class="py-2 pr-4">File</th>
-                            <th class="py-2 pr-4">Type</th>
-                            <th class="py-2 pr-4">Size</th>
-                            <th class="py-2 pr-4">URL</th>
-                            <th class="py-2 text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y">
-                        <tr v-for="(item, idx) in mediaList" :key="item.id">
-                            <td class="py-2.5 pr-4 font-medium">{{ item.file_name }}</td>
-                            <td class="py-2.5 pr-4 text-xs font-mono">{{ item.mime_type }}</td>
-                            <td class="py-2.5 pr-4 text-xs font-mono">{{ (item.size / 1024).toFixed(1) }} KB</td>
-                            <td class="py-2.5 pr-4 text-xs font-mono">
-                                <a :href="item.url" target="_blank" class="underline">Open</a>
-                            </td>
-                            <td class="py-2.5 text-right">
-                                <Button variant="ghost" size="sm" @click="deleteMediaItem(item.id, idx)">
-                                    <Trash2 class="w-4 h-4 text-destructive" />
-                                </Button>
-                            </td>
-                        </tr>
-                        <tr v-if="mediaList.length === 0">
-                            <td colspan="5" class="py-6 text-center text-muted-foreground">No media uploaded yet.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </CardContent>
-        </Card>
+        <DataTable
+            :rows="mediaList"
+            :columns="mediaColumns"
+            :get-row-id="(row) => String(row.id)"
+            search-placeholder="Search media files..."
+            empty-title="No media uploaded yet"
+        >
+            <template #cell-file_name="{ row }">
+                <span class="font-medium">{{ row.file_name }}</span>
+            </template>
+            <template #cell-mime_type="{ row }">
+                <span class="text-xs font-mono">{{ row.mime_type }}</span>
+            </template>
+            <template #cell-size="{ row }">
+                <span class="text-xs font-mono">{{ (row.size / 1024).toFixed(1) }} KB</span>
+            </template>
+            <template #cell-url="{ row }">
+                <a :href="row.url" target="_blank" class="text-xs font-mono underline">Open</a>
+            </template>
+            <template #actions="{ row }">
+                <Button variant="ghost" size="sm" @click="deleteMediaItem(row.id)">
+                    <Trash2 class="text-destructive" />
+                </Button>
+            </template>
+        </DataTable>
     </div>
 
     <!-- Content: Blog Posts -->
     <div v-if="activeTab === 'content-blog-posts'" class="space-y-6">
-        <PageHeader title="Blog Posts" description="Publish articles to /blog and /blog/{slug}." />
+        <PageHeader title="Blog Posts" />
 
         <FormSection title="New Blog Post" description="Supports categories and automatic slug generation.">
             <div class="grid sm:grid-cols-2 gap-3">
@@ -348,44 +354,33 @@ const deleteMediaItem = async (id, idx) => {
             </div>
         </FormSection>
 
-        <Card>
-            <CardContent class="pt-6">
-                <table class="w-full text-sm text-left">
-                    <thead class="border-b text-muted-foreground">
-                        <tr>
-                            <th class="py-2 pr-4">Title</th>
-                            <th class="py-2 pr-4">Category</th>
-                            <th class="py-2 pr-4">Status</th>
-                            <th class="py-2 text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y">
-                        <tr v-for="(post, idx) in postsList" :key="post.id">
-                            <td class="py-2.5 pr-4 font-medium">
-                                <a :href="`/blog/${post.slug}`" target="_blank" class="hover:underline">{{ post.title }}</a>
-                            </td>
-                            <td class="py-2.5 pr-4 text-xs">{{ post.category?.name || '—' }}</td>
-                            <td class="py-2.5 pr-4">
-                                <StatusBadge :status="post.is_published ? 'success' : 'neutral'" :label="post.is_published ? 'Published' : 'Draft'" />
-                            </td>
-                            <td class="py-2.5 text-right">
-                                <Button variant="ghost" size="sm" @click="deletePost(post.id, idx)">
-                                    <Trash2 class="w-4 h-4 text-destructive" />
-                                </Button>
-                            </td>
-                        </tr>
-                        <tr v-if="postsList.length === 0">
-                            <td colspan="4" class="py-6 text-center text-muted-foreground">No blog posts yet.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </CardContent>
-        </Card>
+        <DataTable
+            :rows="postsList"
+            :columns="postColumns"
+            :get-row-id="(row) => String(row.id)"
+            search-placeholder="Search blog posts..."
+            empty-title="No blog posts yet"
+        >
+            <template #cell-title="{ row }">
+                <a :href="`/blog/${row.slug}`" target="_blank" class="font-medium hover:underline">{{ row.title }}</a>
+            </template>
+            <template #cell-category="{ row }">
+                <span class="text-xs">{{ row.category?.name || '—' }}</span>
+            </template>
+            <template #cell-is_published="{ row }">
+                <StatusBadge :status="row.is_published ? 'success' : 'neutral'" :label="row.is_published ? 'Published' : 'Draft'" />
+            </template>
+            <template #actions="{ row }">
+                <Button variant="ghost" size="sm" @click="deletePost(row.id)">
+                    <Trash2 class="text-destructive" />
+                </Button>
+            </template>
+        </DataTable>
     </div>
 
     <!-- Content: Blog Categories -->
     <div v-if="activeTab === 'content-blog-categories'" class="space-y-6">
-        <PageHeader title="Blog Categories" description="Organize blog posts by topic." />
+        <PageHeader title="Blog Categories" />
 
         <FormSection title="Add Category" description="Categories appear as filter pills on /blog.">
             <div class="grid sm:grid-cols-2 gap-3">
@@ -407,38 +402,30 @@ const deleteMediaItem = async (id, idx) => {
             </div>
         </FormSection>
 
-        <Card>
-            <CardContent class="pt-6">
-                <table class="w-full text-sm text-left">
-                    <thead class="border-b text-muted-foreground">
-                        <tr>
-                            <th class="py-2 pr-4">Name</th>
-                            <th class="py-2 pr-4">Slug</th>
-                            <th class="py-2 text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y">
-                        <tr v-for="(cat, idx) in categoriesList" :key="cat.id">
-                            <td class="py-2.5 pr-4 font-medium">{{ cat.name }}</td>
-                            <td class="py-2.5 pr-4 font-mono text-xs">{{ cat.slug }}</td>
-                            <td class="py-2.5 text-right">
-                                <Button variant="ghost" size="sm" @click="deleteCategory(cat.id, idx)">
-                                    <Trash2 class="w-4 h-4 text-destructive" />
-                                </Button>
-                            </td>
-                        </tr>
-                        <tr v-if="categoriesList.length === 0">
-                            <td colspan="3" class="py-6 text-center text-muted-foreground">No categories yet.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </CardContent>
-        </Card>
+        <DataTable
+            :rows="categoriesList"
+            :columns="categoryColumns"
+            :get-row-id="(row) => String(row.id)"
+            :show-toolbar="false"
+            empty-title="No categories yet"
+        >
+            <template #cell-name="{ row }">
+                <span class="font-medium">{{ row.name }}</span>
+            </template>
+            <template #cell-slug="{ row }">
+                <span class="font-mono text-xs">{{ row.slug }}</span>
+            </template>
+            <template #actions="{ row }">
+                <Button variant="ghost" size="sm" @click="deleteCategory(row.id)">
+                    <Trash2 class="text-destructive" />
+                </Button>
+            </template>
+        </DataTable>
     </div>
 
     <!-- Content: FAQ -->
     <div v-if="activeTab === 'content-faq'" class="space-y-6">
-        <PageHeader title="FAQ" description="Manage frequently asked questions displayed at /faq." />
+        <PageHeader title="FAQ" />
 
         <FormSection title="Add FAQ Item" description="Published items render as an accordion on /faq.">
             <div class="grid sm:grid-cols-2 gap-3">
@@ -482,7 +469,7 @@ const deleteMediaItem = async (id, idx) => {
 
     <!-- Content: Messages -->
     <div v-if="activeTab === 'content-messages'" class="space-y-6">
-        <PageHeader title="Messages" description="Inbox of submissions from /contact." />
+        <PageHeader title="Messages" />
 
         <Card>
             <CardContent class="pt-6 space-y-4">
@@ -513,10 +500,9 @@ const deleteMediaItem = async (id, idx) => {
 
     <!-- Content: Contact form -->
     <div v-if="activeTab === 'content-contact-form'" class="space-y-6">
-        <PageHeader title="Contact Form" description="Configure the public /contact page and email notifications.">
+        <PageHeader title="Contact Form">
             <template #actions>
-                <Button :disabled="saving" @click="emit('save')">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save Settings' }}
                 </Button>
             </template>
@@ -547,10 +533,9 @@ const deleteMediaItem = async (id, idx) => {
 
     <!-- Content: Announcement bar -->
     <div v-if="activeTab === 'content-announcement-bar'" class="space-y-6">
-        <PageHeader title="Announcement Bar" description="Display a dismissible top banner across all public pages.">
+        <PageHeader title="Announcement Bar">
             <template #actions>
-                <Button :disabled="saving" @click="emit('save')">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save Settings' }}
                 </Button>
             </template>
@@ -593,14 +578,13 @@ const deleteMediaItem = async (id, idx) => {
 
     <!-- Content: Footer -->
     <div v-if="activeTab === 'content-footer'" class="space-y-6">
-        <PageHeader title="Footer" description="Customize footer text and navigation links.">
+        <PageHeader title="Footer">
             <template #actions>
                 <Button variant="outline" @click="addFooterLink">
                     <Plus class="w-4 h-4 mr-1.5" />
                     Add Link
                 </Button>
-                <Button :disabled="saving" @click="emit('save')">
-                    <CheckCircle2 class="w-4 h-4 mr-1.5" />
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save Footer' }}
                 </Button>
             </template>

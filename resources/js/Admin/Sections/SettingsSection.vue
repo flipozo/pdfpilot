@@ -1,11 +1,16 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import {
     Button,
+    DataTable,
     FormField,
     FormSection,
     Input,
-    SettingsLayout,
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
     StatusBadge,
     Switch,
     Textarea,
@@ -13,21 +18,28 @@ import {
 } from '@flipozo/admin-ui';
 import {
     BarChart3,
-    CheckCircle2,
+    ChevronRight,
+    CreditCard,
     Fingerprint,
+    Globe,
     HardDrive,
+    Lock,
     Mail,
     MailOpen,
-    Palette,
+    PanelLeft,
+    Percent,
+    Plus,
     Send,
     Settings,
     ShieldCheck,
+    Trash2,
 } from '@lucide/vue';
 import { apiRequest } from '../api';
 
 const props = defineProps({
     activeTab: { type: String, required: true },
     settings: { type: Object, required: true },
+    sales: { type: Object, default: () => ({}) },
     adminUser: { type: Object, required: true },
     form: { type: Object, required: true },
     saving: { type: Boolean, default: false },
@@ -38,17 +50,140 @@ const emit = defineEmits(['update:activeTab', 'save']);
 const toast = useToast();
 const sendingTestEmail = ref(false);
 const testEmailTo = ref(props.adminUser?.email || '');
+const plansList = ref((props.sales?.plans || []).map((p) => ({ ...p })));
+const regionalPricesList = ref((props.sales?.regionalPrices || []).map((r) => ({ ...r })));
+const newRegionalPrice = reactive({ plan_id: '', country_code: 'IN', currency: 'INR', price_monthly_cents: 49900, price_yearly_cents: 499000 });
+const taxRatesList = ref((props.sales?.taxRates || []).map((t) => ({ ...t })));
+const newTaxRate = reactive({ name: 'GST', country_code: 'IN', rate_percent: 18, is_inclusive: false, is_active: true });
+
+const createTaxRate = async () => {
+    try {
+        const res = await apiRequest('/admin/sales/taxes', 'POST', {
+            ...newTaxRate,
+            rate_percent: Number(newTaxRate.rate_percent),
+        });
+        taxRatesList.value.unshift(res.tax);
+        toast.success('Tax rate added');
+    } catch (err) {
+        toast.error('Failed to add tax rate', err.message);
+    }
+};
+
+const deleteTaxRate = async (id) => {
+    try {
+        await apiRequest(`/admin/sales/taxes/${id}`, 'DELETE');
+        taxRatesList.value = taxRatesList.value.filter((t) => t.id !== id);
+    } catch (err) {
+        toast.error('Failed to delete tax rate', err.message);
+    }
+};
+
+const createRegionalPrice = async () => {
+    try {
+        const res = await apiRequest('/admin/sales/regional-prices', 'POST', {
+            ...newRegionalPrice,
+            plan_id: Number(newRegionalPrice.plan_id),
+            price_monthly_cents: Number(newRegionalPrice.price_monthly_cents),
+            price_yearly_cents: Number(newRegionalPrice.price_yearly_cents),
+        });
+        regionalPricesList.value.unshift(res.regional);
+        toast.success('Regional price saved');
+    } catch (err) {
+        toast.error('Failed to save regional price', err.message);
+    }
+};
+
+const deleteRegionalPrice = async (id) => {
+    try {
+        await apiRequest(`/admin/sales/regional-prices/${id}`, 'DELETE');
+        regionalPricesList.value = regionalPricesList.value.filter((r) => r.id !== id);
+    } catch (err) {
+        toast.error('Failed to delete regional price', err.message);
+    }
+};
+
+const taxColumns = [
+    { id: 'name', header: 'Name', accessorKey: 'name', sortable: true },
+    { id: 'country_code', header: 'Country', accessorKey: 'country_code', sortable: true },
+    { id: 'rate_percent', header: 'Rate', accessorKey: 'rate_percent', sortable: true },
+    { id: 'is_inclusive', header: 'Mode', accessorKey: 'is_inclusive', sortable: true },
+];
+
+const regionalPriceColumns = [
+    { id: 'plan', header: 'Plan', accessorFn: (row) => row.plan?.name || '', sortable: true },
+    { id: 'country_code', header: 'Country', accessorKey: 'country_code', sortable: true },
+    { id: 'price_monthly_cents', header: 'Monthly', accessorKey: 'price_monthly_cents', sortable: true },
+    { id: 'price_yearly_cents', header: 'Yearly', accessorKey: 'price_yearly_cents', sortable: true },
+];
 
 const settingsNavItems = [
-    { id: 'settings-general', label: 'General', description: 'Application identity, hosting mode, demo login, OAuth, and Stripe billing.', icon: Settings },
-    { id: 'settings-appearance', label: 'Appearance', description: 'Brand name, primary accent color, navigation links, and footer.', icon: Palette },
-    { id: 'settings-email', label: 'E-mail', description: 'Configure SMTP / transactional mailer settings and send a test email.', icon: Mail },
-    { id: 'settings-email-templates', label: 'E-mail templates', description: 'Customize transactional email subjects and bodies.', icon: MailOpen },
-    { id: 'settings-processing-engines', label: 'Processing engines', description: 'Upload limits, queue mode, PDF rendering driver, and CLI binaries.', icon: HardDrive },
-    { id: 'settings-spam-protection', label: 'Spam protection', description: 'Honeypot, CAPTCHA provider, rate limits, and blocked email domains.', icon: Fingerprint },
-    { id: 'settings-cookie-consent', label: 'Cookie consent', description: 'Configure the GDPR/privacy cookie consent banner shown on public pages.', icon: ShieldCheck },
-    { id: 'settings-analytics', label: 'Analytics & custom code', description: 'Google Analytics and custom head/body HTML snippets.', icon: BarChart3 },
+    { id: 'settings-general', label: 'Site settings', icon: Settings },
+    { id: 'settings-signin', label: 'Sign-in settings', icon: Lock },
+    {
+        id: 'settings-email-group',
+        label: 'Email Configuration',
+        icon: Mail,
+        children: [
+            { id: 'settings-email', label: 'E-mail', icon: Mail },
+            { id: 'settings-email-templates', label: 'E-mail templates', icon: MailOpen },
+        ],
+    },
+    { id: 'settings-payment', label: 'Payment Settings', icon: CreditCard },
+    { id: 'settings-regional-prices', label: 'Regional Prices', icon: Globe },
+    { id: 'settings-taxes', label: 'Tax settings', icon: Percent },
+    { id: 'settings-processing-engines', label: 'Processing engines', icon: HardDrive },
+    { id: 'settings-spam-protection', label: 'Spam protection', icon: Fingerprint },
+    { id: 'settings-cookie-consent', label: 'Cookie consent', icon: ShieldCheck },
+    { id: 'settings-analytics', label: 'Analytics & custom code', icon: BarChart3 },
 ];
+
+const mobileMenuOpen = ref(false);
+const openGroups = ref(['settings-email-group']);
+
+const isItemActive = (item) => {
+    if (item.id === props.activeTab) {
+        return true;
+    }
+    return Boolean(item.children?.some((child) => child.id === props.activeTab));
+};
+
+const isGroupOpen = (item) => openGroups.value.includes(item.id);
+
+const toggleGroup = (id) => {
+    openGroups.value = openGroups.value.includes(id)
+        ? openGroups.value.filter((groupId) => groupId !== id)
+        : [...openGroups.value, id];
+};
+
+const selectSettingsTab = (id) => {
+    emit('update:activeTab', id);
+    mobileMenuOpen.value = false;
+};
+
+watch(
+    () => props.activeTab,
+    (tab) => {
+        for (const item of settingsNavItems) {
+            if (item.children?.some((child) => child.id === tab) && !openGroups.value.includes(item.id)) {
+                openGroups.value = [...openGroups.value, item.id];
+            }
+        }
+    },
+    { immediate: true },
+);
+
+const activeSettingsLabel = computed(() => {
+    for (const item of settingsNavItems) {
+        if (item.id === props.activeTab) {
+            return item.label;
+        }
+        const child = item.children?.find((c) => c.id === props.activeTab);
+        if (child) {
+            return child.label;
+        }
+    }
+    return 'Settings';
+});
 
 const sendTestEmail = async () => {
     sendingTestEmail.value = true;
@@ -66,18 +201,175 @@ const sendTestEmail = async () => {
 </script>
 
 <template>
-    <SettingsLayout
-        title="Settings"
-        :items="settingsNavItems"
-        :model-value="activeTab"
-        @update:model-value="emit('update:activeTab', $event)"
-    >
-        <template #actions>
-            <Button :disabled="saving" @click="emit('save')">
-                <CheckCircle2 class="w-4 h-4 mr-1.5" />
-                {{ saving ? 'Saving...' : 'Save Settings' }}
-            </Button>
-        </template>
+    <div class="flex h-full w-full overflow-hidden">
+        <aside
+            aria-label="Settings sections"
+            class="hidden h-full w-[260px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground select-none md:flex"
+        >
+            <div class="shrink-0 border-b border-sidebar-border/70 px-4 py-3">
+                <div class="flex h-7 items-center gap-2.5 px-1.5 text-foreground">
+                    <PanelLeft class="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <h2 class="text-base font-medium">Settings</h2>
+                </div>
+            </div>
+            <nav class="flex-1 space-y-1.5 overflow-y-auto p-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cfd4dc] [&::-webkit-scrollbar-button]:hidden">
+                <template v-for="item in settingsNavItems" :key="item.id">
+                    <div v-if="item.children?.length">
+                        <button
+                            type="button"
+                            :aria-expanded="isGroupOpen(item)"
+                            class="group flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors"
+                            :class="isItemActive(item) ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
+                            @click="toggleGroup(item.id)"
+                        >
+                            <div class="flex min-w-0 items-center gap-2.5">
+                                <component
+                                    :is="item.icon"
+                                    class="h-4 w-4 shrink-0 transition-colors"
+                                    :class="isItemActive(item) ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'"
+                                    aria-hidden="true"
+                                />
+                                <span class="truncate leading-tight">{{ item.label }}</span>
+                            </div>
+                            <ChevronRight
+                                class="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200"
+                                :class="{ 'rotate-90': isGroupOpen(item) }"
+                                aria-hidden="true"
+                            />
+                        </button>
+                        <div v-if="isGroupOpen(item)" class="mt-1.5 ml-4 border-l border-sidebar-border pl-3">
+                            <ul class="space-y-1">
+                                <li v-for="child in item.children" :key="child.id" class="relative">
+                                    <span
+                                        v-if="activeTab === child.id"
+                                        class="absolute -left-[13px] top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-full bg-sidebar-primary"
+                                        aria-hidden="true"
+                                    />
+                                    <button
+                                        type="button"
+                                        :aria-current="activeTab === child.id ? 'page' : undefined"
+                                        class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium transition-colors"
+                                        :class="activeTab === child.id ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
+                                        @click="selectSettingsTab(child.id)"
+                                    >
+                                        <span class="truncate">{{ child.label }}</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                    <button
+                        v-else
+                        type="button"
+                        :aria-current="activeTab === item.id ? 'page' : undefined"
+                        class="group flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors"
+                        :class="activeTab === item.id ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
+                        @click="selectSettingsTab(item.id)"
+                    >
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <component
+                                :is="item.icon"
+                                class="h-4 w-4 shrink-0 transition-colors"
+                                :class="activeTab === item.id ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'"
+                                aria-hidden="true"
+                            />
+                            <div class="min-w-0 flex-1">
+                                <span class="block truncate leading-tight">{{ item.label }}</span>
+                            </div>
+                        </div>
+                        <ChevronRight
+                            v-if="activeTab === item.id"
+                            class="ml-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                    </button>
+                </template>
+            </nav>
+        </aside>
+
+        <Sheet :open="mobileMenuOpen" @update:open="mobileMenuOpen = $event">
+            <SheetContent side="left" class="w-[260px] bg-sidebar p-0 text-sidebar-foreground">
+                <SheetTitle class="sr-only">Settings</SheetTitle>
+                <SheetDescription class="sr-only">Settings navigation sections</SheetDescription>
+                <div class="border-b border-sidebar-border/70 px-4 py-3">
+                    <div class="flex h-7 items-center gap-2.5 px-1.5 text-foreground">
+                        <PanelLeft class="h-5 w-5 shrink-0" aria-hidden="true" />
+                        <span class="text-base font-medium">Settings</span>
+                    </div>
+                </div>
+                <nav class="flex-1 space-y-1.5 overflow-y-auto p-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cfd4dc] [&::-webkit-scrollbar-button]:hidden">
+                    <template v-for="item in settingsNavItems" :key="item.id">
+                        <div v-if="item.children?.length">
+                            <button
+                                type="button"
+                                :aria-expanded="isGroupOpen(item)"
+                                class="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors"
+                                :class="isItemActive(item) ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
+                                @click="toggleGroup(item.id)"
+                            >
+                                <div class="flex min-w-0 items-center gap-2.5">
+                                    <component :is="item.icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                                    <span class="truncate leading-tight">{{ item.label }}</span>
+                                </div>
+                                <ChevronRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200" :class="{ 'rotate-90': isGroupOpen(item) }" aria-hidden="true" />
+                            </button>
+                            <div v-if="isGroupOpen(item)" class="mt-1.5 ml-4 border-l border-sidebar-border pl-3">
+                                <ul class="space-y-1">
+                                    <li v-for="child in item.children" :key="child.id" class="relative">
+                                        <button
+                                            type="button"
+                                            class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium transition-colors"
+                                            :class="activeTab === child.id ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
+                                            @click="selectSettingsTab(child.id)"
+                                        >
+                                            <span class="truncate">{{ child.label }}</span>
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                        <button
+                            v-else
+                            type="button"
+                            class="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors"
+                            :class="activeTab === item.id ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
+                            @click="selectSettingsTab(item.id)"
+                        >
+                            <div class="flex min-w-0 items-center gap-2.5">
+                                <component :is="item.icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span class="truncate leading-tight">{{ item.label }}</span>
+                            </div>
+                            <ChevronRight v-if="activeTab === item.id" class="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        </button>
+                    </template>
+                </nav>
+            </SheetContent>
+        </Sheet>
+
+        <div class="flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-background">
+            <div class="flex min-h-[53px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-2 sm:px-6">
+                <div class="flex min-w-0 items-center gap-3">
+                    <button
+                        type="button"
+                        aria-label="Open settings menu"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted md:hidden cursor-pointer"
+                        @click="mobileMenuOpen = true"
+                    >
+                        <PanelLeft class="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <div class="min-w-0">
+                        <h1 class="truncate text-sm font-semibold text-title">{{ activeSettingsLabel }}</h1>
+                    </div>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                    <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
+                        {{ saving ? 'Saving...' : 'Save Settings' }}
+                    </Button>
+                </div>
+            </div>
+
+            <div class="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 [scrollbar-gutter:stable]">
+                <div class="mx-auto w-full max-w-4xl space-y-6">
 
         <!-- Settings: General -->
         <div v-if="activeTab === 'settings-general'" class="space-y-6">
@@ -136,10 +428,7 @@ const sendTestEmail = async () => {
                     <Input id="stripe_price_pro_yearly" v-model="form.stripe_price_pro_yearly" placeholder="price_..." />
                 </FormField>
             </FormSection>
-        </div>
 
-        <!-- Settings: Appearance -->
-        <div v-if="activeTab === 'settings-appearance'" class="space-y-6">
             <FormSection title="Branding & Theme" description="Applied to the public storefront header and footer.">
                 <FormField label="Brand Name" for-id="brand_name">
                     <Input id="brand_name" v-model="form.appearance.brand_name" />
@@ -379,5 +668,175 @@ const sendTestEmail = async () => {
                 </FormField>
             </FormSection>
         </div>
-    </SettingsLayout>
+
+        <!-- Settings: Payment -->
+        <div v-if="activeTab === 'settings-payment'" class="space-y-6">
+            <FormSection title="Checkout & Currency" description="Configure default currency, Stripe Cashier keys, and manual payment options.">
+                <div class="grid sm:grid-cols-2 gap-3">
+                    <FormField label="Default Currency" for-id="payment_currency">
+                        <Input id="payment_currency" v-model="form.payment_settings.currency" maxlength="3" />
+                    </FormField>
+                    <FormField label="Invoice Prefix" for-id="payment_invoice_prefix">
+                        <Input id="payment_invoice_prefix" v-model="form.payment_settings.invoice_prefix" />
+                    </FormField>
+                </div>
+                <div class="flex items-center justify-between py-2">
+                    <div>
+                        <p class="text-sm font-medium">Enable Stripe Payments</p>
+                        <p class="text-xs text-muted-foreground">Allow subscription checkouts via Laravel Cashier.</p>
+                    </div>
+                    <Switch v-model="form.payment_settings.stripe_enabled" />
+                </div>
+                <div class="flex items-center justify-between py-2">
+                    <div>
+                        <p class="text-sm font-medium">Enable Manual / Offline Payments</p>
+                        <p class="text-xs text-muted-foreground">Allow admins to record and fulfill manual payments.</p>
+                    </div>
+                    <Switch v-model="form.payment_settings.manual_payments_enabled" />
+                </div>
+                <FormField label="Stripe Publishable Key" for-id="payment_stripe_key">
+                    <Input id="payment_stripe_key" v-model="form.stripe_key" />
+                </FormField>
+                <FormField label="Stripe Secret Key" for-id="payment_stripe_secret" :help="settings.stripe_secret_set ? 'Configured (leave blank to keep)' : 'Not configured'">
+                    <Input id="payment_stripe_secret" v-model="form.stripe_secret" type="password" placeholder="••••••••" />
+                </FormField>
+            </FormSection>
+        </div>
+
+        <!-- Settings: Tax settings -->
+        <div v-if="activeTab === 'settings-taxes'" class="space-y-6">
+            <FormSection title="Add Tax Rate" description="Configure VAT, GST, or sales tax rates. Specify country code or leave blank for global.">
+                <div class="grid sm:grid-cols-3 gap-3">
+                    <FormField label="Tax Name" for-id="tax_name"><Input id="tax_name" v-model="newTaxRate.name" placeholder="GST" /></FormField>
+                    <FormField label="Country (optional)" for-id="tax_country"><Input id="tax_country" v-model="newTaxRate.country_code" maxlength="2" /></FormField>
+                    <FormField label="Rate (%)" for-id="tax_rate"><Input id="tax_rate" v-model="newTaxRate.rate_percent" type="number" step="0.01" /></FormField>
+                </div>
+                <div class="flex items-center justify-between">
+                    <label class="inline-flex items-center gap-2 text-sm">
+                        <Switch v-model="newTaxRate.is_inclusive" />
+                        <span>Tax Inclusive</span>
+                    </label>
+                    <Button :disabled="!newTaxRate.name" @click="createTaxRate"><Plus />Add Tax Rate</Button>
+                </div>
+            </FormSection>
+
+            <DataTable
+                :rows="taxRatesList"
+                :columns="taxColumns"
+                :get-row-id="(row) => String(row.id)"
+                :show-toolbar="false"
+                empty-title="No tax rates configured"
+            >
+                <template #cell-name="{ row }">
+                    <span class="font-medium">{{ row.name }}</span>
+                </template>
+                <template #cell-country_code="{ row }">
+                    <span class="font-mono text-xs">{{ row.country_code || 'Global' }}</span>
+                </template>
+                <template #cell-rate_percent="{ row }">
+                    <span class="font-mono text-xs">{{ row.rate_percent }}%</span>
+                </template>
+                <template #cell-is_inclusive="{ row }">
+                    <span class="text-xs">{{ row.is_inclusive ? 'Inclusive' : 'Exclusive' }}</span>
+                </template>
+                <template #actions="{ row }">
+                    <Button variant="ghost" size="sm" @click="deleteTaxRate(row.id)">
+                        <Trash2 class="text-destructive" />
+                    </Button>
+                </template>
+            </DataTable>
+        </div>
+
+        <!-- Settings: Sign-in settings -->
+        <div v-if="activeTab === 'settings-signin'" class="space-y-6">
+            <FormSection title="Authentication Policies" description="Control registration, email verification, and one-click login.">
+                <div class="flex items-center justify-between py-2">
+                    <div>
+                        <p class="text-sm font-medium">Allow New Registrations</p>
+                        <p class="text-xs text-muted-foreground">Enable public sign-up at /register.</p>
+                    </div>
+                    <Switch v-model="form.signin_settings.registration_enabled" />
+                </div>
+                <div class="flex items-center justify-between py-2">
+                    <div>
+                        <p class="text-sm font-medium">Require Email Verification</p>
+                        <p class="text-xs text-muted-foreground">Require verified email before accessing billing.</p>
+                    </div>
+                    <Switch v-model="form.signin_settings.require_email_verification" />
+                </div>
+                <div class="flex items-center justify-between py-2">
+                    <div>
+                        <p class="text-sm font-medium">One-Click Demo Login</p>
+                        <p class="text-xs text-muted-foreground">Show quick Admin &amp; User login buttons on /login.</p>
+                    </div>
+                    <Switch v-model="form.one_click_login" />
+                </div>
+            </FormSection>
+
+            <FormSection title="Socialite OAuth Providers" description="Google and GitHub login credentials.">
+                <FormField label="Google Client ID" for-id="signin_google_client_id">
+                    <Input id="signin_google_client_id" v-model="form.google_client_id" />
+                </FormField>
+                <FormField label="Google Client Secret" for-id="signin_google_client_secret" :help="settings.google_secret_set ? 'Configured (leave blank to keep)' : 'Not configured'">
+                    <Input id="signin_google_client_secret" v-model="form.google_client_secret" type="password" placeholder="••••••••" />
+                </FormField>
+                <FormField label="GitHub Client ID" for-id="signin_github_client_id">
+                    <Input id="signin_github_client_id" v-model="form.github_client_id" />
+                </FormField>
+                <FormField label="GitHub Client Secret" for-id="signin_github_client_secret" :help="settings.github_secret_set ? 'Configured (leave blank to keep)' : 'Not configured'">
+                    <Input id="signin_github_client_secret" v-model="form.github_client_secret" type="password" placeholder="••••••••" />
+                </FormField>
+            </FormSection>
+        </div>
+
+        <!-- Settings: Regional Prices -->
+        <div v-if="activeTab === 'settings-regional-prices'" class="space-y-6">
+            <FormSection title="Add Regional Price" description="Override plan pricing by 2-letter country code (PPP / local currency).">
+                <div class="grid sm:grid-cols-5 gap-3">
+                    <FormField label="Plan" for-id="rp_plan">
+                        <select id="rp_plan" v-model="newRegionalPrice.plan_id" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                            <option value="">Select plan...</option>
+                            <option v-for="p in plansList" :key="p.id" :value="p.id">{{ p.name }}</option>
+                        </select>
+                    </FormField>
+                    <FormField label="Country (ISO)" for-id="rp_country"><Input id="rp_country" v-model="newRegionalPrice.country_code" maxlength="2" /></FormField>
+                    <FormField label="Currency" for-id="rp_currency"><Input id="rp_currency" v-model="newRegionalPrice.currency" maxlength="3" /></FormField>
+                    <FormField label="Monthly (cents)" for-id="rp_monthly"><Input id="rp_monthly" v-model="newRegionalPrice.price_monthly_cents" type="number" /></FormField>
+                    <FormField label="Yearly (cents)" for-id="rp_yearly"><Input id="rp_yearly" v-model="newRegionalPrice.price_yearly_cents" type="number" /></FormField>
+                </div>
+                <div class="flex justify-end">
+                    <Button :disabled="!newRegionalPrice.plan_id" @click="createRegionalPrice">Save Regional Price</Button>
+                </div>
+            </FormSection>
+
+            <DataTable
+                :rows="regionalPricesList"
+                :columns="regionalPriceColumns"
+                :get-row-id="(row) => String(row.id)"
+                :show-toolbar="false"
+                empty-title="No regional prices configured"
+            >
+                <template #cell-plan="{ row }">
+                    <span class="font-medium">{{ row.plan?.name }}</span>
+                </template>
+                <template #cell-country_code="{ row }">
+                    <span class="font-mono text-xs">{{ row.country_code }}</span>
+                </template>
+                <template #cell-price_monthly_cents="{ row }">
+                    <span class="font-mono text-xs">{{ (row.price_monthly_cents / 100).toFixed(2) }} {{ row.currency }}</span>
+                </template>
+                <template #cell-price_yearly_cents="{ row }">
+                    <span class="font-mono text-xs">{{ (row.price_yearly_cents / 100).toFixed(2) }} {{ row.currency }}</span>
+                </template>
+                <template #actions="{ row }">
+                    <Button variant="ghost" size="sm" @click="deleteRegionalPrice(row.id)">
+                        <Trash2 class="text-destructive" />
+                    </Button>
+                </template>
+            </DataTable>
+        </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </template>

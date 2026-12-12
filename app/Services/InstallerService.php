@@ -211,11 +211,13 @@ class InstallerService
     /**
      * @param  array<string, string>  $updates
      */
-    public function writeEnv(array $updates): void
+    public function writeEnv(array $updates): bool
     {
         $envPath = base_path('.env');
-        $sourcePath = is_file($envPath) ? $envPath : base_path('.env.example');
-        $content = is_file($sourcePath) ? File::get($sourcePath) : '';
+        $envExists = is_file($envPath);
+        $sourcePath = $envExists ? $envPath : base_path('.env.example');
+        $originalContent = is_file($sourcePath) ? File::get($sourcePath) : '';
+        $content = $originalContent;
 
         foreach ($updates as $key => $value) {
             $formatted = $this->formatEnvValue($value);
@@ -228,7 +230,13 @@ class InstallerService
             }
         }
 
+        if ($envExists && $content === $originalContent) {
+            return false;
+        }
+
         File::put($envPath, $content);
+
+        return true;
     }
 
     protected function resolveOrGenerateAppKey(): string
