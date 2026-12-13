@@ -86,7 +86,7 @@ const toggleRole = async (userRow) => {
                 <StatusBadge :status="row.verified ? 'success' : 'warning'" :label="row.verified ? 'Verified' : 'Pending'" />
             </template>
             <template #cell-role="{ row }">
-                <Badge :variant="row.role === 'admin' ? 'default' : 'secondary'">{{ row.role }}</Badge>
+                <Badge :variant="row.role === 'admin' ? 'default' : 'info'">{{ row.role }}</Badge>
             </template>
             <template #actions="{ row }">
                 <Button

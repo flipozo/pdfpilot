@@ -2,6 +2,10 @@
 import { ref } from 'vue';
 import {
     Button,
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
     DataTable,
     PageHeader,
     Select,
@@ -17,7 +21,9 @@ import {
 import {
     Activity,
     AlertTriangle,
+    Check,
     FileText,
+    Layers,
     LayoutDashboard,
     Settings,
     Trash2,
@@ -38,6 +44,12 @@ const emit = defineEmits(['navigate-tab']);
 
 const toast = useToast();
 const cleaning = ref(false);
+const activityFilter = ref('all');
+
+const filteredRecentJobs = () => {
+    const jobs = props.recentJobs || [];
+    return jobs.slice(0, 5);
+};
 const savingTools = ref(false);
 const toolsList = ref((props.toolsCatalog || []).map((t) => ({ ...t })));
 
@@ -132,38 +144,143 @@ const saveToolOverrides = async () => {
             </template>
         </PageHeader>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <StatsCard title="Total Users" :value="stats.total_users" :icon="Users" />
-            <StatsCard title="Jobs Today" :value="stats.jobs_today" :icon="Activity" />
-            <StatsCard title="Active Jobs" :value="stats.active_jobs" :icon="LayoutDashboard" />
-            <StatsCard title="Total Jobs" :value="stats.total_jobs" :icon="FileText" />
-            <StatsCard title="Failed Today" :value="stats.failed_today" :icon="AlertTriangle" />
-            <StatsCard title="Configured Tools" :value="stats.total_tools" :icon="Wrench" />
-        </div>
+        <div class="grid lg:grid-cols-12 gap-6 items-start">
+            <!-- Left Main Column -->
+            <div class="lg:col-span-8 space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <StatsCard title="Total Users" :value="stats.total_users" :icon="Users" />
+                    <StatsCard title="Jobs Today" :value="stats.jobs_today" :icon="Activity" />
+                    <StatsCard title="Active Jobs" :value="stats.active_jobs" :icon="LayoutDashboard" />
+                    <StatsCard title="Total Jobs" :value="stats.total_jobs" :icon="FileText" />
+                    <StatsCard title="Failed Today" :value="stats.failed_today" :icon="AlertTriangle" />
+                    <StatsCard title="Configured Tools" :value="stats.total_tools" :icon="Wrench" />
+                </div>
 
-        <div class="space-y-3">
-            <h2 class="text-base font-semibold text-title">Recent Tool Jobs</h2>
-            <DataTable
-                :rows="recentJobs"
-                :columns="jobColumns"
-                :get-row-id="(row) => String(row.id)"
-                :show-toolbar="false"
-                empty-title="No jobs recorded yet"
-                empty-description="Processed PDF and image jobs will appear here."
-            >
-                <template #cell-id="{ row }">
-                    <span class="text-xs">{{ row.id }}</span>
-                </template>
-                <template #cell-tool="{ row }">
-                    <span class="font-medium">{{ row.tool }}</span>
-                </template>
-                <template #cell-status="{ row }">
-                    <StatusBadge :status="jobStatusMap(row.status)" :label="row.status" />
-                </template>
-                <template #cell-created_at="{ row }">
-                    <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>
-                </template>
-            </DataTable>
+                <div class="space-y-3">
+                    <h2 class="text-base font-semibold text-title">Recent Tool Jobs</h2>
+                    <DataTable
+                        :rows="recentJobs"
+                        :columns="jobColumns"
+                        :get-row-id="(row) => String(row.id)"
+                        :show-toolbar="false"
+                        empty-title="No jobs recorded yet"
+                        empty-description="Processed PDF and image jobs will appear here."
+                    >
+                        <template #cell-id="{ row }">
+                            <span class="text-xs">{{ row.id }}</span>
+                        </template>
+                        <template #cell-tool="{ row }">
+                            <span class="font-medium">{{ row.tool }}</span>
+                        </template>
+                        <template #cell-status="{ row }">
+                            <StatusBadge :status="jobStatusMap(row.status)" :label="row.status" />
+                        </template>
+                        <template #cell-created_at="{ row }">
+                            <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>
+                        </template>
+                    </DataTable>
+                </div>
+            </div>
+
+            <!-- Right Sidebar Column: Getting Started & Recent Activities -->
+            <div class="lg:col-span-4">
+                <Card>
+                    <div class="p-5 space-y-3">
+                        <h3 class="text-sm font-semibold text-foreground">Getting Started</h3>
+                        <div class="space-y-1">
+                            <button
+                                type="button"
+                                class="w-full flex items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-muted/50 transition-colors"
+                                @click="emit('navigate', 'tools')"
+                            >
+                                <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+                                    <Check class="w-2.5 h-2.5 stroke-[3]" />
+                                </span>
+                                <span>Configure PDF Tools</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="w-full flex items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-muted/50 transition-colors"
+                                @click="emit('navigate', 'content-footer')"
+                            >
+                                <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+                                    <Check class="w-2.5 h-2.5 stroke-[3]" />
+                                </span>
+                                <span>Customize Header & Footer</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="w-full flex items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-muted/50 transition-colors"
+                                @click="emit('navigate', 'sales-plans')"
+                            >
+                                <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+                                    <Check class="w-2.5 h-2.5 stroke-[3]" />
+                                </span>
+                                <span>Setup Payment Methods</span>
+                            </button>
+                            <button
+                                type="button"
+                                class="w-full flex items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-muted/50 transition-colors"
+                                @click="emit('navigate', 'settings-general')"
+                            >
+                                <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+                                    <Check class="w-2.5 h-2.5 stroke-[3]" />
+                                </span>
+                                <span>Review General Settings</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-dashed border-border p-5 space-y-4">
+                        <div>
+                            <h3 class="text-sm font-semibold text-foreground">Recent Activities</h3>
+                            <p class="text-xs text-muted-foreground">{{ recentJobs.length }} new activities</p>
+                        </div>
+
+                        <div class="flex flex-wrap gap-1">
+                            <button
+                                v-for="tab in [
+                                    { id: 'all', label: 'All' },
+                                    { id: 'today', label: 'Today' },
+                                    { id: 'yesterday', label: 'Yesterday' },
+                                    { id: 'week', label: 'This Week' },
+                                ]"
+                                :key="tab.id"
+                                type="button"
+                                :class="[
+                                    'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
+                                    activityFilter === tab.id
+                                        ? 'bg-muted text-foreground'
+                                        : 'text-muted-foreground hover:text-foreground',
+                                ]"
+                                @click="activityFilter = tab.id"
+                            >
+                                {{ tab.label }}
+                            </button>
+                        </div>
+
+                        <div v-if="!recentJobs.length" class="py-6 text-center text-xs text-muted-foreground">
+                            No recent activities yet.
+                        </div>
+                        <div v-else class="space-y-4">
+                            <div
+                                v-for="job in filteredRecentJobs()"
+                                :key="job.id"
+                                class="flex items-start gap-3 text-sm"
+                            >
+                                <div class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+                                    <Layers class="w-3.5 h-3.5" />
+                                </div>
+                                <div class="min-w-0 flex-1 space-y-0.5">
+                                    <p class="font-medium leading-tight truncate">{{ job.tool }}</p>
+                                    <p class="text-xs text-muted-foreground">{{ job.created_at }}</p>
+                                    <p class="text-xs text-muted-foreground">Status: {{ job.status }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </Card>
+            </div>
         </div>
     </div>
 
