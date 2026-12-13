@@ -459,7 +459,7 @@ watch(() => props.activeTab, (tab) => {
             empty-title="No audit log entries yet"
         >
             <template #cell-action="{ row }">
-                <Badge variant="secondary">{{ row.action }}</Badge>
+                <Badge variant="info">{{ row.action }}</Badge>
             </template>
             <template #cell-target="{ row }">
                 <span class="text-xs">{{ row.target || '—' }}</span>

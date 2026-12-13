@@ -332,6 +332,14 @@ const form = reactive({
         bg_color: props.settings.announcement_bar?.bg_color || '#2563eb',
         dismissible: Boolean(props.settings.announcement_bar?.dismissible ?? true),
     },
+    header_settings: {
+        sticky: Boolean(props.settings.header_settings?.sticky ?? true),
+        show_brand_text: Boolean(props.settings.header_settings?.show_brand_text ?? true),
+        show_auth_buttons: Boolean(props.settings.header_settings?.show_auth_buttons ?? true),
+        cta_label: props.settings.header_settings?.cta_label ?? 'Pricing',
+        cta_url: props.settings.header_settings?.cta_url ?? '/pricing',
+        links: (props.settings.header_settings?.links || []).map((l) => ({ ...l })),
+    },
     footer_settings: {
         description: props.settings.footer_settings?.description || '',
         copyright: props.settings.footer_settings?.copyright || '',

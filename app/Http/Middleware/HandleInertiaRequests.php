@@ -54,6 +54,14 @@ class HandleInertiaRequests extends Middleware
                 'appearance' => array_merge($defaults['appearance'], (array) Setting::getValue('appearance', [])),
                 'cookie_consent' => array_merge($defaults['cookie_consent'], (array) Setting::getValue('cookie_consent', [])),
                 'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
+                'header_settings' => array_merge([
+                    'sticky' => true,
+                    'show_brand_text' => true,
+                    'show_auth_buttons' => true,
+                    'cta_label' => 'Pricing',
+                    'cta_url' => '/pricing',
+                    'links' => [],
+                ], (array) Setting::getValue('header_settings', [])),
                 'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
                 'ads' => [
                     'enabled' => ! empty($adSettings['enabled']) && ! $hideAds,

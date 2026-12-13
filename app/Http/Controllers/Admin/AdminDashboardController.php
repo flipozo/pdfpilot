@@ -151,6 +151,14 @@ class AdminDashboardController extends Controller
             'seo_redirects' => Setting::getValue('seo_redirects', $defaults['seo_redirects']),
             'contact_form' => array_merge($defaults['contact_form'], (array) Setting::getValue('contact_form', [])),
             'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
+            'header_settings' => array_merge([
+                'sticky' => true,
+                'show_brand_text' => true,
+                'show_auth_buttons' => true,
+                'cta_label' => 'Pricing',
+                'cta_url' => '/pricing',
+                'links' => [],
+            ], (array) Setting::getValue('header_settings', [])),
             'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
             'payment_settings' => array_merge($defaults['payment_settings'], (array) Setting::getValue('payment_settings', []), [
                 'payments_count' => Payment::query()->count(),
@@ -399,6 +407,15 @@ class AdminDashboardController extends Controller
             'announcement_bar.link_url' => ['nullable', 'string', 'max:255'],
             'announcement_bar.bg_color' => ['nullable', 'string', 'max:20'],
             'announcement_bar.dismissible' => ['nullable', 'boolean'],
+            'header_settings' => ['nullable', 'array'],
+            'header_settings.sticky' => ['boolean'],
+            'header_settings.show_brand_text' => ['boolean'],
+            'header_settings.show_auth_buttons' => ['boolean'],
+            'header_settings.cta_label' => ['nullable', 'string', 'max:60'],
+            'header_settings.cta_url' => ['nullable', 'string', 'max:255'],
+            'header_settings.links' => ['nullable', 'array'],
+            'header_settings.links.*.label' => ['required_with:header_settings.links', 'string', 'max:80'],
+            'header_settings.links.*.url' => ['required_with:header_settings.links', 'string', 'max:255'],
             'footer_settings' => ['nullable', 'array'],
             'footer_settings.description' => ['nullable', 'string', 'max:255'],
             'footer_settings.copyright' => ['nullable', 'string', 'max:255'],
@@ -597,6 +614,9 @@ class AdminDashboardController extends Controller
         }
         if (isset($validated['announcement_bar'])) {
             $dbSettings['announcement_bar'] = $validated['announcement_bar'];
+        }
+        if (isset($validated['header_settings'])) {
+            $dbSettings['header_settings'] = $validated['header_settings'];
         }
         if (isset($validated['footer_settings'])) {
             $dbSettings['footer_settings'] = $validated['footer_settings'];

@@ -8,6 +8,7 @@ const user = computed(() => page.props.auth?.user ?? null);
 const appearance = computed(() => page.props.siteSettings?.appearance ?? {});
 const cookieConsent = computed(() => page.props.siteSettings?.cookie_consent ?? {});
 const announcementBar = computed(() => page.props.siteSettings?.announcement_bar ?? {});
+const headerSettings = computed(() => page.props.siteSettings?.header_settings ?? {});
 const footerSettings = computed(() => page.props.siteSettings?.footer_settings ?? {});
 const ads = computed(() => page.props.siteSettings?.ads ?? { enabled: false, slots: [] });
 const localization = computed(() => page.props.siteSettings?.localization ?? { locale: 'en', languages: [], translations: {} });
@@ -131,7 +132,7 @@ const respondConsent = (choice) => {
             </button>
         </div>
 
-        <header class="border-b border-[#e6e6ee] bg-white sticky top-0 z-30 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+        <header :class="['border-b border-[#e6e6ee] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]', headerSettings.sticky !== false ? 'sticky top-0 z-30' : '']">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
                 <div class="flex items-center gap-6">
                     <Link href="/" class="flex items-center gap-2 font-bold text-xl tracking-tight text-[#33333b] min-h-[44px]">
@@ -143,15 +144,27 @@ const respondConsent = (choice) => {
                     </Link>
 
                     <nav class="hidden lg:flex items-center gap-1 text-[13px] font-semibold uppercase tracking-wide text-[#33333b]" aria-label="Main navigation">
-                        <Link href="/tools/merge-pdf" class="px-2.5 py-2 rounded-lg hover:text-[#e5322d] transition-colors min-h-[44px] inline-flex items-center">
-                            Merge PDF
-                        </Link>
-                        <Link href="/tools/split-pdf" class="px-2.5 py-2 rounded-lg hover:text-[#e5322d] transition-colors min-h-[44px] inline-flex items-center">
-                            Split PDF
-                        </Link>
-                        <Link href="/tools/compress-pdf" class="px-2.5 py-2 rounded-lg hover:text-[#e5322d] transition-colors min-h-[44px] inline-flex items-center">
-                            Compress PDF
-                        </Link>
+                        <template v-if="headerSettings.links?.length">
+                            <Link
+                                v-for="(navLink, idx) in headerSettings.links"
+                                :key="idx"
+                                :href="navLink.url"
+                                class="px-2.5 py-2 rounded-lg hover:text-[#e5322d] transition-colors min-h-[44px] inline-flex items-center"
+                            >
+                                {{ navLink.label }}
+                            </Link>
+                        </template>
+                        <template v-else>
+                            <Link href="/tools/merge-pdf" class="px-2.5 py-2 rounded-lg hover:text-[#e5322d] transition-colors min-h-[44px] inline-flex items-center">
+                                Merge PDF
+                            </Link>
+                            <Link href="/tools/split-pdf" class="px-2.5 py-2 rounded-lg hover:text-[#e5322d] transition-colors min-h-[44px] inline-flex items-center">
+                                Split PDF
+                            </Link>
+                            <Link href="/tools/compress-pdf" class="px-2.5 py-2 rounded-lg hover:text-[#e5322d] transition-colors min-h-[44px] inline-flex items-center">
+                                Compress PDF
+                            </Link>
+                        </template>
 
                         <!-- Convert PDF Dropdown -->
                         <div class="relative" @mouseenter="convertMenuOpen = true" @mouseleave="convertMenuOpen = false">

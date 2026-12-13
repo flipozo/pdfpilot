@@ -1,12 +1,20 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
 import {
+    Badge,
     Button,
     Card,
     CardContent,
     CardHeader,
     CardTitle,
+    ConfirmDialog,
     DataTable,
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
     FormField,
     FormSection,
     Input,
@@ -19,9 +27,10 @@ import {
     StatusBadge,
     Switch,
     formatCurrency,
+    formatDate,
     useToast,
 } from '@flipozo/admin-ui';
-import { Plus, Trash2 } from '@lucide/vue';
+import { Eye, Pencil, Plus, Trash2 } from '@lucide/vue';
 import { apiRequest } from '../api';
 
 const props = defineProps({
@@ -194,6 +203,92 @@ const deleteCoupon = async (id) => {
     }
 };
 
+// Order View / Edit / Delete dialogs
+const viewingOrder = ref(null);
+const editingOrder = ref(null);
+const editOrderStatus = ref('paid');
+const savingOrderEdit = ref(false);
+const deletingOrder = ref(null);
+const deletingOrderLoading = ref(false);
+
+const openEditOrder = (order) => {
+    editingOrder.value = order;
+    editOrderStatus.value = order.status || 'paid';
+};
+
+const saveOrderEdit = async () => {
+    if (!editingOrder.value) {
+        return;
+    }
+    savingOrderEdit.value = true;
+    try {
+        await updatePaymentStatus(editingOrder.value, editOrderStatus.value);
+        editingOrder.value = null;
+    } finally {
+        savingOrderEdit.value = false;
+    }
+};
+
+const confirmDeleteOrder = async () => {
+    if (!deletingOrder.value) {
+        return;
+    }
+    deletingOrderLoading.value = true;
+    try {
+        await apiRequest(`/admin/sales/payments/${deletingOrder.value.id}`, 'DELETE');
+        paymentsList.value = paymentsList.value.filter((p) => p.id !== deletingOrder.value.id);
+        toast.success('Order deleted');
+        deletingOrder.value = null;
+    } catch (err) {
+        toast.error('Failed to delete order', err.message);
+    } finally {
+        deletingOrderLoading.value = false;
+    }
+};
+
+// Coupon Create / View / Edit / Delete dialogs
+const creatingCoupon = ref(false);
+const viewingCoupon = ref(null);
+const editingCoupon = ref(null);
+const editCouponActive = ref(true);
+const savingCouponEdit = ref(false);
+const deletingCoupon = ref(null);
+const deletingCouponLoading = ref(false);
+
+const openEditCoupon = (coupon) => {
+    editingCoupon.value = coupon;
+    editCouponActive.value = Boolean(coupon.is_active);
+};
+
+const saveCouponEdit = async () => {
+    if (!editingCoupon.value) {
+        return;
+    }
+    savingCouponEdit.value = true;
+    try {
+        if (Boolean(editingCoupon.value.is_active) !== editCouponActive.value) {
+            await toggleCoupon(editingCoupon.value);
+        }
+        toast.success('Coupon updated');
+        editingCoupon.value = null;
+    } finally {
+        savingCouponEdit.value = false;
+    }
+};
+
+const confirmDeleteCoupon = async () => {
+    if (!deletingCoupon.value) {
+        return;
+    }
+    deletingCouponLoading.value = true;
+    try {
+        await deleteCoupon(deletingCoupon.value.id);
+        deletingCoupon.value = null;
+    } finally {
+        deletingCouponLoading.value = false;
+    }
+};
+
 const orderColumns = [
     { id: 'id', header: 'ID', accessorKey: 'id', sortable: true },
     { id: 'member', header: 'Member', accessorFn: (row) => row.user?.email || 'Guest', sortable: true },
@@ -323,7 +418,7 @@ const updatePaymentStatus = async (payment, status) => {
 <template>
     <!-- Sales: Orders -->
     <div v-if="activeTab === 'sales-payments'" class="space-y-6">
-        <template v-if="!creatingOrder">
+        <template v-if="!creatingOrder && !viewingOrder && !editingOrder">
             <PageHeader title="Orders">
                 <template #actions>
                     <Button @click="creatingOrder = true">
@@ -334,7 +429,7 @@ const updatePaymentStatus = async (payment, status) => {
             </PageHeader>
         </template>
 
-        <template v-else>
+        <template v-else-if="creatingOrder">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2 text-sm">
                     <button type="button" class="font-semibold text-foreground hover:underline" @click="creatingOrder = false">
@@ -467,7 +562,7 @@ const updatePaymentStatus = async (payment, status) => {
         </template>
 
         <DataTable
-            v-if="!creatingOrder"
+            v-if="!creatingOrder && !viewingOrder && !editingOrder"
             :rows="paymentsList"
             :columns="orderColumns"
             :get-row-id="(row) => String(row.id)"
@@ -490,19 +585,157 @@ const updatePaymentStatus = async (payment, status) => {
                 <StatusBadge :status="row.status === 'paid' ? 'success' : (row.status === 'pending' ? 'warning' : 'error')" :label="row.status" />
             </template>
             <template #actions="{ row }">
-                <Select :model-value="row.status" @update:model-value="(v) => updatePaymentStatus(row, v)">
-                    <SelectTrigger class="h-8 w-28 text-xs">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="pending">pending</SelectItem>
-                        <SelectItem value="paid">paid</SelectItem>
-                        <SelectItem value="refunded">refunded</SelectItem>
-                        <SelectItem value="failed">failed</SelectItem>
-                    </SelectContent>
-                </Select>
+                <div class="flex items-center justify-end gap-1">
+                    <Button variant="ghost" size="sm" title="View order" @click="viewingOrder = row">
+                        <Eye class="w-4 h-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" title="Edit order" @click="openEditOrder(row)">
+                        <Pencil class="w-4 h-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" title="Delete order" @click="deletingOrder = row">
+                        <Trash2 class="w-4 h-4 text-destructive" />
+                    </Button>
+                </div>
             </template>
         </DataTable>
+
+        <!-- View Order Page -->
+        <template v-if="viewingOrder">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-sm">
+                    <button type="button" class="font-semibold text-foreground hover:underline" @click="viewingOrder = null">
+                        Orders
+                    </button>
+                    <span class="text-muted-foreground">&gt;</span>
+                    <span class="text-muted-foreground">Order #{{ viewingOrder.id }}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <Button variant="outline" @click="viewingOrder = null">Back</Button>
+                    <Button @click="() => { const o = viewingOrder; viewingOrder = null; openEditOrder(o); }">Edit Order</Button>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-8 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Order Summary</CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-3 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Item</span>
+                                <span class="font-medium">{{ viewingOrder.plan?.name || viewingOrder.credit_pack?.name || 'Custom' }}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Amount</span>
+                                <span class="font-semibold">{{ formatCurrency(viewingOrder.amount_cents / 100, viewingOrder.currency || 'USD') }}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Provider</span>
+                                <span class="font-medium uppercase">{{ viewingOrder.provider || '—' }}</span>
+                            </div>
+                            <div v-if="viewingOrder.created_at" class="flex justify-between">
+                                <span class="text-muted-foreground">Created</span>
+                                <span>{{ formatDate(viewingOrder.created_at) }}</span>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                <div class="lg:col-span-4 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Customer & Status</CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-3 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Member</span>
+                                <span class="font-medium">{{ viewingOrder.user?.email || 'Guest' }}</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-muted-foreground">Status</span>
+                                <StatusBadge
+                                    :status="viewingOrder.status === 'paid' ? 'success' : (viewingOrder.status === 'pending' ? 'warning' : 'error')"
+                                    :label="viewingOrder.status"
+                                />
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        </template>
+
+        <!-- Edit Order Page -->
+        <template v-else-if="editingOrder">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-sm">
+                    <button type="button" class="font-semibold text-foreground hover:underline" @click="editingOrder = null">
+                        Orders
+                    </button>
+                    <span class="text-muted-foreground">&gt;</span>
+                    <span class="text-muted-foreground">Edit Order #{{ editingOrder.id }}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <Button variant="outline" @click="editingOrder = null">Cancel</Button>
+                    <Button :loading="savingOrderEdit" @click="saveOrderEdit">Save Changes</Button>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-8 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Payment Status</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <FormField label="Payment Status">
+                                <Select v-model="editOrderStatus">
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="pending">pending</SelectItem>
+                                        <SelectItem value="paid">paid</SelectItem>
+                                        <SelectItem value="refunded">refunded</SelectItem>
+                                        <SelectItem value="failed">failed</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </FormField>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                <div class="lg:col-span-4 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Order Info</CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-2 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Member</span>
+                                <span class="font-medium">{{ editingOrder.user?.email || 'Guest' }}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Amount</span>
+                                <span class="font-medium">{{ formatCurrency(editingOrder.amount_cents / 100, editingOrder.currency || 'USD') }}</span>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        </template>
+
+        <!-- Delete Order ConfirmDialog -->
+        <ConfirmDialog
+            :open="Boolean(deletingOrder)"
+            title="Delete Order"
+            :description="`Are you sure you want to delete order #${deletingOrder?.id}? This action cannot be undone.`"
+            confirm-label="Delete"
+            variant="destructive"
+            :loading="deletingOrderLoading"
+            @update:open="(v) => { if (!v) deletingOrder = null; }"
+            @confirm="confirmDeleteOrder"
+        />
     </div>
 
     <!-- Sales: Member Plans -->
@@ -744,54 +977,226 @@ const updatePaymentStatus = async (payment, status) => {
 
     <!-- Sales: Coupons -->
     <div v-if="activeTab === 'sales-coupons'" class="space-y-6">
-        <PageHeader title="Coupons" />
+        <template v-if="!creatingCoupon && !viewingCoupon && !editingCoupon">
+            <PageHeader title="Coupons">
+                <template #actions>
+                    <Button @click="creatingCoupon = true">
+                        <Plus class="w-4 h-4 mr-1.5" />
+                        Create Coupon
+                    </Button>
+                </template>
+            </PageHeader>
 
-        <FormSection title="Create Coupon" description="Codes are stored uppercase.">
-            <div class="grid sm:grid-cols-4 gap-3">
-                <FormField label="Code"><Input v-model="newCoupon.code" placeholder="SAVE20" class="uppercase" /></FormField>
-                <FormField label="Type">
-                    <Select v-model="newCoupon.discount_type">
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="percent">Percent (%)</SelectItem>
-                            <SelectItem value="fixed">Fixed (cents)</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
-                <FormField label="Value"><Input v-model="newCoupon.discount_value" type="number" min="1" /></FormField>
-                <FormField label="Max Uses (optional)"><Input v-model="newCoupon.max_uses" type="number" min="1" /></FormField>
-            </div>
-            <div class="flex justify-end">
-                <Button :disabled="!newCoupon.code" @click="createCoupon"><Plus class="w-4 h-4 mr-1.5" />Create Coupon</Button>
-            </div>
-        </FormSection>
+            <DataTable
+                :rows="couponsList"
+                :columns="couponColumns"
+                :get-row-id="(row) => String(row.id)"
+                search-placeholder="Search coupons..."
+                empty-title="No coupons created yet"
+            >
+                <template #cell-code="{ row }">
+                    <span class="font-semibold">{{ row.code }}</span>
+                </template>
+                <template #cell-discount="{ row }">
+                    <span class="text-xs">{{ row.discount_type === 'percent' ? `${row.discount_value}%` : `${row.discount_value} cents` }}</span>
+                </template>
+                <template #cell-uses="{ row }">
+                    <span class="text-xs">{{ row.used_count }} / {{ row.max_uses || '∞' }}</span>
+                </template>
+                <template #cell-is_active="{ row }">
+                    <Switch :model-value="row.is_active" @update:model-value="toggleCoupon(row)" />
+                </template>
+                <template #actions="{ row }">
+                    <div class="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="sm" title="View coupon" @click="viewingCoupon = row">
+                            <Eye class="w-4 h-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" title="Edit coupon" @click="openEditCoupon(row)">
+                            <Pencil class="w-4 h-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" title="Delete coupon" @click="deletingCoupon = row">
+                            <Trash2 class="w-4 h-4 text-destructive" />
+                        </Button>
+                    </div>
+                </template>
+            </DataTable>
+        </template>
 
-        <DataTable
-            :rows="couponsList"
-            :columns="couponColumns"
-            :get-row-id="(row) => String(row.id)"
-            search-placeholder="Search coupons..."
-            empty-title="No coupons created yet"
-        >
-            <template #cell-code="{ row }">
-                <span class="font-semibold">{{ row.code }}</span>
-            </template>
-            <template #cell-discount="{ row }">
-                <span class="text-xs">{{ row.discount_type === 'percent' ? `${row.discount_value}%` : `${row.discount_value} cents` }}</span>
-            </template>
-            <template #cell-uses="{ row }">
-                <span class="text-xs">{{ row.used_count }} / {{ row.max_uses || '∞' }}</span>
-            </template>
-            <template #cell-is_active="{ row }">
-                <Switch :model-value="row.is_active" @update:model-value="toggleCoupon(row)" />
-            </template>
-            <template #actions="{ row }">
-                <Button variant="ghost" size="sm" @click="deleteCoupon(row.id)">
-                    <Trash2 class="text-destructive" />
-                </Button>
-            </template>
-        </DataTable>
+        <!-- Create Coupon Page -->
+        <template v-else-if="creatingCoupon">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-sm">
+                    <button type="button" class="font-semibold text-foreground hover:underline" @click="creatingCoupon = false">
+                        Coupons
+                    </button>
+                    <span class="text-muted-foreground">&gt;</span>
+                    <span class="text-muted-foreground">Create Coupon</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <Button variant="outline" @click="creatingCoupon = false">Cancel</Button>
+                    <Button :disabled="!newCoupon.code" @click="async () => { await createCoupon(); creatingCoupon = false; }">
+                        Create Coupon
+                    </Button>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-8 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Coupon Details</CardTitle>
+                        </CardHeader>
+                        <CardContent class="grid sm:grid-cols-3 gap-4">
+                            <FormField label="Code" hint="Stored uppercase">
+                                <Input v-model="newCoupon.code" placeholder="SAVE20" class="uppercase" />
+                            </FormField>
+                            <FormField label="Discount Type">
+                                <Select v-model="newCoupon.discount_type">
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="percent">Percent (%)</SelectItem>
+                                        <SelectItem value="fixed">Fixed (cents)</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </FormField>
+                            <FormField label="Value">
+                                <Input v-model="newCoupon.discount_value" type="number" min="1" />
+                            </FormField>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                <div class="lg:col-span-4 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Usage Limits</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <FormField label="Max Uses (optional)">
+                                <Input v-model="newCoupon.max_uses" type="number" min="1" placeholder="Unlimited" />
+                            </FormField>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        </template>
+
+        <!-- View Coupon Page -->
+        <template v-else-if="viewingCoupon">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-sm">
+                    <button type="button" class="font-semibold text-foreground hover:underline" @click="viewingCoupon = null">
+                        Coupons
+                    </button>
+                    <span class="text-muted-foreground">&gt;</span>
+                    <span class="text-muted-foreground">{{ viewingCoupon.code }}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <Button variant="outline" @click="viewingCoupon = null">Back</Button>
+                    <Button @click="() => { const c = viewingCoupon; viewingCoupon = null; openEditCoupon(c); }">Edit Coupon</Button>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-8 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Coupon Details</CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-3 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Code</span>
+                                <span class="font-semibold">{{ viewingCoupon.code }}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Discount</span>
+                                <span class="font-medium">{{ viewingCoupon.discount_type === 'percent' ? `${viewingCoupon.discount_value}%` : `${viewingCoupon.discount_value} cents` }}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Uses</span>
+                                <span>{{ viewingCoupon.used_count }} / {{ viewingCoupon.max_uses || '∞' }}</span>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                <div class="lg:col-span-4 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Status</CardTitle>
+                        </CardHeader>
+                        <CardContent class="flex items-center justify-between text-sm">
+                            <span class="text-muted-foreground">Active</span>
+                            <Badge :variant="viewingCoupon.is_active ? 'success' : 'info'">
+                                {{ viewingCoupon.is_active ? 'Active' : 'Inactive' }}
+                            </Badge>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        </template>
+
+        <!-- Edit Coupon Page -->
+        <template v-else-if="editingCoupon">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-sm">
+                    <button type="button" class="font-semibold text-foreground hover:underline" @click="editingCoupon = null">
+                        Coupons
+                    </button>
+                    <span class="text-muted-foreground">&gt;</span>
+                    <span class="text-muted-foreground">Edit {{ editingCoupon.code }}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <Button variant="outline" @click="editingCoupon = null">Cancel</Button>
+                    <Button :loading="savingCouponEdit" @click="saveCouponEdit">Save Changes</Button>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-8 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Coupon Details</CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-3 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Code</span>
+                                <span class="font-semibold">{{ editingCoupon.code }}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Discount</span>
+                                <span class="font-medium">{{ editingCoupon.discount_type === 'percent' ? `${editingCoupon.discount_value}%` : `${editingCoupon.discount_value} cents` }}</span>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                <div class="lg:col-span-4 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Status</CardTitle>
+                        </CardHeader>
+                        <CardContent class="flex items-center justify-between">
+                            <span class="text-sm font-medium">Active</span>
+                            <Switch v-model="editCouponActive" />
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        </template>
+
+        <!-- Delete Coupon ConfirmDialog -->
+        <ConfirmDialog
+            :open="Boolean(deletingCoupon)"
+            title="Delete Coupon"
+            :description="`Are you sure you want to delete coupon ${deletingCoupon?.code}? This action cannot be undone.`"
+            confirm-label="Delete"
+            variant="destructive"
+            :loading="deletingCouponLoading"
+            @update:open="(v) => { if (!v) deletingCoupon = null; }"
+            @confirm="confirmDeleteCoupon"
+        />
     </div>
 </template>

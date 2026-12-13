@@ -124,6 +124,14 @@ const newCategory = reactive({ name: '', slug: '', description: '' });
 const newPost = reactive({ title: '', slug: '', blog_category_id: '', excerpt: '', content: '', is_published: true });
 const newFaq = reactive({ question: '', answer: '', category: 'General', sort_order: 0, is_published: true });
 
+const addHeaderLink = () => {
+    props.form.header_settings.links.push({ label: 'New Link', url: '/' });
+};
+
+const removeHeaderLink = (idx) => {
+    props.form.header_settings.links.splice(idx, 1);
+};
+
 const addFooterLink = () => {
     props.form.footer_settings.links.push({ label: 'New Link', url: '/' });
 };
@@ -746,37 +754,129 @@ const categoryColumns = [
         </FormSection>
     </div>
 
-    <!-- Content: Footer -->
+    <!-- Content: Header & Footer Builder -->
     <div v-if="activeTab === 'content-footer'" class="space-y-6">
-        <PageHeader title="Footer">
+        <PageHeader title="Header & Footer Builder" description="Customize your site header navigation and footer layout.">
             <template #actions>
-                <Button variant="outline" @click="addFooterLink">
-                    <Plus class="w-4 h-4 mr-1.5" />
-                    Add Link
-                </Button>
                 <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
-                    {{ saving ? 'Saving...' : 'Save Footer' }}
+                    {{ saving ? 'Saving...' : 'Save Changes' }}
                 </Button>
             </template>
         </PageHeader>
 
-        <FormSection title="Footer Content" description="Rendered at the bottom of every site page.">
-            <FormField label="Footer Description">
-                <Input v-model="form.footer_settings.description" />
-            </FormField>
-            <FormField label="Copyright Text">
-                <Input v-model="form.footer_settings.copyright" />
-            </FormField>
-            <div class="space-y-2 pt-2">
-                <p class="text-sm font-medium">Footer Links</p>
-                <div v-for="(link, idx) in form.footer_settings.links" :key="idx" class="flex items-center gap-2">
-                    <Input v-model="link.label" placeholder="Label" class="w-40" />
-                    <Input v-model="link.url" placeholder="/path" class="flex-1 text-xs" />
-                    <Button variant="ghost" size="sm" @click="removeFooterLink(idx)">
-                        <Trash2 class="w-4 h-4 text-destructive" />
-                    </Button>
-                </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 space-y-6">
+                <Card>
+                    <CardHeader class="flex flex-row items-center justify-between space-y-0">
+                        <CardTitle class="text-base">Header Builder</CardTitle>
+                        <Button variant="outline" size="sm" @click="addHeaderLink">
+                            <Plus class="w-4 h-4 mr-1.5" />
+                            Add Nav Link
+                        </Button>
+                    </CardHeader>
+                    <CardContent class="space-y-4">
+                        <div class="grid sm:grid-cols-3 gap-3">
+                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                                <span class="text-xs font-medium">Sticky Header</span>
+                                <Switch v-model="form.header_settings.sticky" />
+                            </div>
+                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                                <span class="text-xs font-medium">Show Brand Text</span>
+                                <Switch v-model="form.header_settings.show_brand_text" />
+                            </div>
+                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                                <span class="text-xs font-medium">Auth Buttons</span>
+                                <Switch v-model="form.header_settings.show_auth_buttons" />
+                            </div>
+                        </div>
+
+                        <div class="grid sm:grid-cols-2 gap-3">
+                            <FormField label="CTA Button Label">
+                                <Input v-model="form.header_settings.cta_label" placeholder="Pricing" />
+                            </FormField>
+                            <FormField label="CTA Button URL">
+                                <Input v-model="form.header_settings.cta_url" placeholder="/pricing" />
+                            </FormField>
+                        </div>
+
+                        <div class="space-y-2 pt-1">
+                            <p class="text-sm font-medium">Custom Navigation Links</p>
+                            <p v-if="!form.header_settings.links.length" class="text-xs text-muted-foreground">
+                                No custom links added. Add links to display them in the top navigation bar.
+                            </p>
+                            <div v-for="(link, idx) in form.header_settings.links" :key="idx" class="flex items-center gap-2">
+                                <Input v-model="link.label" placeholder="Label" class="w-40" />
+                                <Input v-model="link.url" placeholder="/path" class="flex-1 text-xs" />
+                                <Button variant="ghost" size="sm" @click="removeHeaderLink(idx)">
+                                    <Trash2 class="w-4 h-4 text-destructive" />
+                                </Button>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader class="flex flex-row items-center justify-between space-y-0">
+                        <CardTitle class="text-base">Footer Builder</CardTitle>
+                        <Button variant="outline" size="sm" @click="addFooterLink">
+                            <Plus class="w-4 h-4 mr-1.5" />
+                            Add Footer Link
+                        </Button>
+                    </CardHeader>
+                    <CardContent class="space-y-4">
+                        <FormField label="Footer Description">
+                            <Input v-model="form.footer_settings.description" />
+                        </FormField>
+                        <FormField label="Copyright Text">
+                            <Input v-model="form.footer_settings.copyright" />
+                        </FormField>
+                        <div class="space-y-2 pt-1">
+                            <p class="text-sm font-medium">Footer Links</p>
+                            <div v-for="(link, idx) in form.footer_settings.links" :key="idx" class="flex items-center gap-2">
+                                <Input v-model="link.label" placeholder="Label" class="w-40" />
+                                <Input v-model="link.url" placeholder="/path" class="flex-1 text-xs" />
+                                <Button variant="ghost" size="sm" @click="removeFooterLink(idx)">
+                                    <Trash2 class="w-4 h-4 text-destructive" />
+                                </Button>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
             </div>
-        </FormSection>
+
+            <div class="lg:col-span-5 space-y-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle class="text-base">Live Preview</CardTitle>
+                    </CardHeader>
+                    <CardContent class="space-y-4">
+                        <div class="rounded-lg border border-border overflow-hidden bg-background">
+                            <div class="px-4 py-3 border-b border-border flex items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-2 font-semibold">
+                                    <span class="inline-block w-5 h-5 rounded bg-primary/15 text-primary text-center leading-5">P</span>
+                                    <span v-if="form.header_settings.show_brand_text">{{ form.appearance?.brand_name || 'PDFPilot' }}</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-muted-foreground overflow-hidden">
+                                    <span v-for="(l, i) in form.header_settings.links" :key="i" class="truncate">{{ l.label }}</span>
+                                    <span v-if="form.header_settings.cta_label" class="px-2 py-0.5 rounded bg-primary text-primary-foreground font-medium">
+                                        {{ form.header_settings.cta_label }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="px-4 py-8 text-center text-xs text-muted-foreground">
+                                Site Content Area
+                            </div>
+                            <div class="px-4 py-3 border-t border-border bg-muted/30 text-[11px] space-y-2">
+                                <p class="text-muted-foreground">{{ form.footer_settings.description || 'Footer description...' }}</p>
+                                <div class="flex flex-wrap gap-3 text-foreground/80">
+                                    <span v-for="(l, i) in form.footer_settings.links" :key="i">{{ l.label }}</span>
+                                </div>
+                                <p class="text-muted-foreground">{{ form.footer_settings.copyright || '© All rights reserved.' }}</p>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
     </div>
 </template>
