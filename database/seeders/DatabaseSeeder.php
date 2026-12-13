@@ -19,6 +19,10 @@ class DatabaseSeeder extends Seeder
         Role::findOrCreate('admin', 'web');
         Role::findOrCreate('user', 'web');
 
+        if (app()->isProduction()) {
+            return;
+        }
+
         $admin = User::query()->updateOrCreate(
             ['email' => 'admin@example.com'],
             [

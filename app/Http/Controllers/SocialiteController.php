@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,7 +86,10 @@ class SocialiteController extends Controller
 
     protected function isConfigured(string $provider): bool
     {
-        return filled(config("services.{$provider}.client_id"))
+        $signin = array_merge(Setting::defaults()['signin_settings'], (array) Setting::getValue('signin_settings', []));
+
+        return (bool) ($signin["{$provider}_enabled"] ?? true)
+            && filled(config("services.{$provider}.client_id"))
             && filled(config("services.{$provider}.client_secret"));
     }
 }

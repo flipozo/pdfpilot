@@ -12,6 +12,7 @@ use App\Models\Plan;
 use App\Models\RegionalPrice;
 use App\Models\TaxRate;
 use App\Models\User;
+use App\Rules\ValidCurrency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ class SalesAdminController extends Controller
             'description' => ['nullable', 'string', 'max:500'],
             'price_monthly_cents' => ['required', 'integer', 'min:0'],
             'price_yearly_cents' => ['required', 'integer', 'min:0'],
-            'currency' => ['required', 'string', 'size:3'],
+            'currency' => ['required', 'string', 'size:3', new ValidCurrency],
             'stripe_price_monthly' => ['nullable', 'string', 'max:120'],
             'stripe_price_yearly' => ['nullable', 'string', 'max:120'],
             'jobs_per_day' => ['required', 'integer', 'min:1'],
@@ -113,7 +114,7 @@ class SalesAdminController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'credits' => ['required', 'integer', 'min:1'],
             'price_cents' => ['required', 'integer', 'min:0'],
-            'currency' => ['required', 'string', 'size:3'],
+            'currency' => ['required', 'string', 'size:3', new ValidCurrency],
             'stripe_price_id' => ['nullable', 'string', 'max:120'],
             'is_active' => ['boolean'],
         ]);
@@ -214,7 +215,7 @@ class SalesAdminController extends Controller
         $validated = $request->validate([
             'plan_id' => ['required', 'integer', 'exists:plans,id'],
             'country_code' => ['required', 'string', 'size:2'],
-            'currency' => ['required', 'string', 'size:3'],
+            'currency' => ['required', 'string', 'size:3', new ValidCurrency],
             'price_monthly_cents' => ['required', 'integer', 'min:0'],
             'price_yearly_cents' => ['required', 'integer', 'min:0'],
         ]);
@@ -277,7 +278,7 @@ class SalesAdminController extends Controller
             'plan_id' => ['nullable', 'integer', 'exists:plans,id'],
             'credit_pack_id' => ['nullable', 'integer', 'exists:credit_packs,id'],
             'amount_cents' => ['required', 'integer', 'min:0'],
-            'currency' => ['required', 'string', 'size:3'],
+            'currency' => ['required', 'string', 'size:3', new ValidCurrency],
             'status' => ['required', 'string', 'in:pending,paid,refunded,failed'],
             'provider' => ['required', 'string', 'in:manual,stripe'],
             'notes' => ['nullable', 'string', 'max:500'],

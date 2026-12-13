@@ -2,6 +2,13 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
+defineProps({
+    socialProviders: {
+        type: Object,
+        default: () => ({ google: false, github: false }),
+    },
+});
+
 const form = useForm({
     name: '',
     email: '',
@@ -48,18 +55,20 @@ const form = useForm({
                     Register
                 </button>
 
-                <div class="pt-2 border-t border-neutral-200 space-y-2.5">
+                <div v-if="socialProviders?.google || socialProviders?.github" class="pt-2 border-t border-neutral-200 space-y-2.5">
                     <p class="text-xs font-medium uppercase tracking-wider text-neutral-400 text-center">
                         Or continue with
                     </p>
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid gap-2.5" :class="socialProviders?.google && socialProviders?.github ? 'grid-cols-2' : 'grid-cols-1'">
                         <a
+                            v-if="socialProviders?.google"
                             href="/auth/google/redirect"
                             class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>Google</span>
                         </a>
                         <a
+                            v-if="socialProviders?.github"
                             href="/auth/github/redirect"
                             class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >

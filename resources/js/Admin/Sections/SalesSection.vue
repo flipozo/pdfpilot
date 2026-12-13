@@ -7,8 +7,14 @@ import {
     FormSection,
     Input,
     PageHeader,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
     StatusBadge,
     Switch,
+    formatCurrency,
     useToast,
 } from '@flipozo/admin-ui';
 import { Plus, Trash2 } from '@lucide/vue';
@@ -265,22 +271,46 @@ const updatePaymentStatus = async (payment, status) => {
         <FormSection title="Record Payment" description="Create a manual or offline payment record.">
             <div class="grid sm:grid-cols-3 gap-3">
                 <FormField label="Member">
-                    <select v-model="newPayment.user_id" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="">Guest / None</option>
-                        <option v-for="u in userRows" :key="u.id" :value="u.id">{{ u.name }} ({{ u.email }})</option>
-                    </select>
+                    <Select
+                        :model-value="newPayment.user_id ? String(newPayment.user_id) : 'none'"
+                        @update:model-value="(v) => (newPayment.user_id = v === 'none' ? '' : v)"
+                    >
+                        <SelectTrigger>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="none">Guest / None</SelectItem>
+                            <SelectItem v-for="u in userRows" :key="u.id" :value="String(u.id)">{{ u.name }} ({{ u.email }})</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
                 <FormField label="Plan (optional)">
-                    <select v-model="newPayment.plan_id" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="">None</option>
-                        <option v-for="p in plansList" :key="p.id" :value="p.id">{{ p.name }}</option>
-                    </select>
+                    <Select
+                        :model-value="newPayment.plan_id ? String(newPayment.plan_id) : 'none'"
+                        @update:model-value="(v) => (newPayment.plan_id = v === 'none' ? '' : v)"
+                    >
+                        <SelectTrigger>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
+                            <SelectItem v-for="p in plansList" :key="p.id" :value="String(p.id)">{{ p.name }}</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
                 <FormField label="Credit Pack (optional)">
-                    <select v-model="newPayment.credit_pack_id" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="">None</option>
-                        <option v-for="cp in creditPacksList" :key="cp.id" :value="cp.id">{{ cp.name }} ({{ cp.credits }} cr)</option>
-                    </select>
+                    <Select
+                        :model-value="newPayment.credit_pack_id ? String(newPayment.credit_pack_id) : 'none'"
+                        @update:model-value="(v) => (newPayment.credit_pack_id = v === 'none' ? '' : v)"
+                    >
+                        <SelectTrigger>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
+                            <SelectItem v-for="cp in creditPacksList" :key="cp.id" :value="String(cp.id)">{{ cp.name }} ({{ cp.credits }} cr)</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
             </div>
             <div class="grid sm:grid-cols-4 gap-3">
@@ -291,18 +321,28 @@ const updatePaymentStatus = async (payment, status) => {
                     <Input v-model="newPayment.currency" maxlength="3" />
                 </FormField>
                 <FormField label="Status">
-                    <select v-model="newPayment.status" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="paid">paid</option>
-                        <option value="pending">pending</option>
-                        <option value="failed">failed</option>
-                        <option value="refunded">refunded</option>
-                    </select>
+                    <Select v-model="newPayment.status">
+                        <SelectTrigger>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="paid">paid</SelectItem>
+                            <SelectItem value="pending">pending</SelectItem>
+                            <SelectItem value="failed">failed</SelectItem>
+                            <SelectItem value="refunded">refunded</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
                 <FormField label="Provider">
-                    <select v-model="newPayment.provider" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="manual">manual</option>
-                        <option value="stripe">stripe</option>
-                    </select>
+                    <Select v-model="newPayment.provider">
+                        <SelectTrigger>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="manual">manual</SelectItem>
+                            <SelectItem value="stripe">stripe</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
             </div>
             <div class="flex justify-end">
@@ -318,7 +358,7 @@ const updatePaymentStatus = async (payment, status) => {
             empty-title="No orders recorded yet"
         >
             <template #cell-id="{ row }">
-                <span class="font-mono text-xs">#{{ row.id }}</span>
+                <span class="text-xs">#{{ row.id }}</span>
             </template>
             <template #cell-member="{ row }">
                 {{ row.user?.email || 'Guest' }}
@@ -327,18 +367,23 @@ const updatePaymentStatus = async (payment, status) => {
                 <span class="text-xs">{{ row.plan?.name || row.credit_pack?.name || 'Custom' }}</span>
             </template>
             <template #cell-amount_cents="{ row }">
-                <span class="font-mono text-xs">{{ (row.amount_cents / 100).toFixed(2) }} {{ row.currency }}</span>
+                <span class="text-xs">{{ formatCurrency(row.amount_cents / 100, row.currency || 'USD') }}</span>
             </template>
             <template #cell-status="{ row }">
                 <StatusBadge :status="row.status === 'paid' ? 'success' : (row.status === 'pending' ? 'warning' : 'error')" :label="row.status" />
             </template>
             <template #actions="{ row }">
-                <select :value="row.status" @change="updatePaymentStatus(row, $event.target.value)" class="rounded-md border border-input bg-background px-2 py-1 text-xs">
-                    <option value="pending">pending</option>
-                    <option value="paid">paid</option>
-                    <option value="refunded">refunded</option>
-                    <option value="failed">failed</option>
-                </select>
+                <Select :model-value="row.status" @update:model-value="(v) => updatePaymentStatus(row, v)">
+                    <SelectTrigger class="h-8 w-28 text-xs">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="pending">pending</SelectItem>
+                        <SelectItem value="paid">paid</SelectItem>
+                        <SelectItem value="refunded">refunded</SelectItem>
+                        <SelectItem value="failed">failed</SelectItem>
+                    </SelectContent>
+                </Select>
             </template>
         </DataTable>
     </div>
@@ -350,29 +395,53 @@ const updatePaymentStatus = async (payment, status) => {
         <FormSection title="Assign Plan to Member" description="Grant immediate subscription access.">
             <div class="grid sm:grid-cols-4 gap-3">
                 <FormField label="Member">
-                    <select v-model="newMemberPlan.user_id" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="">Select user...</option>
-                        <option v-for="u in userRows" :key="u.id" :value="u.id">{{ u.name }}</option>
-                    </select>
+                    <Select
+                        :model-value="newMemberPlan.user_id ? String(newMemberPlan.user_id) : undefined"
+                        @update:model-value="(v) => (newMemberPlan.user_id = v)"
+                    >
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select user..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem v-for="u in userRows" :key="u.id" :value="String(u.id)">{{ u.name }}</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
                 <FormField label="Plan">
-                    <select v-model="newMemberPlan.plan_id" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="">Select plan...</option>
-                        <option v-for="p in plansList" :key="p.id" :value="p.id">{{ p.name }}</option>
-                    </select>
+                    <Select
+                        :model-value="newMemberPlan.plan_id ? String(newMemberPlan.plan_id) : undefined"
+                        @update:model-value="(v) => (newMemberPlan.plan_id = v)"
+                    >
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select plan..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem v-for="p in plansList" :key="p.id" :value="String(p.id)">{{ p.name }}</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
                 <FormField label="Cycle">
-                    <select v-model="newMemberPlan.billing_cycle" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="monthly">monthly</option>
-                        <option value="yearly">yearly</option>
-                        <option value="lifetime">lifetime</option>
-                    </select>
+                    <Select v-model="newMemberPlan.billing_cycle">
+                        <SelectTrigger>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="monthly">monthly</SelectItem>
+                            <SelectItem value="yearly">yearly</SelectItem>
+                            <SelectItem value="lifetime">lifetime</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
                 <FormField label="Status">
-                    <select v-model="newMemberPlan.status" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="active">active</option>
-                        <option value="trialing">trialing</option>
-                    </select>
+                    <Select v-model="newMemberPlan.status">
+                        <SelectTrigger>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="active">active</SelectItem>
+                            <SelectItem value="trialing">trialing</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
             </div>
             <div class="flex justify-end">
@@ -400,12 +469,17 @@ const updatePaymentStatus = async (payment, status) => {
                 <StatusBadge :status="row.status === 'active' ? 'success' : 'warning'" :label="row.status" />
             </template>
             <template #actions="{ row }">
-                <select :value="row.status" @change="updateMemberPlanStatus(row, $event.target.value)" class="rounded-md border border-input bg-background px-2 py-1 text-xs">
-                    <option value="active">active</option>
-                    <option value="trialing">trialing</option>
-                    <option value="canceled">canceled</option>
-                    <option value="expired">expired</option>
-                </select>
+                <Select :model-value="row.status" @update:model-value="(v) => updateMemberPlanStatus(row, v)">
+                    <SelectTrigger class="h-8 w-28 text-xs">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="active">active</SelectItem>
+                        <SelectItem value="trialing">trialing</SelectItem>
+                        <SelectItem value="canceled">canceled</SelectItem>
+                        <SelectItem value="expired">expired</SelectItem>
+                    </SelectContent>
+                </Select>
             </template>
         </DataTable>
     </div>
@@ -441,10 +515,10 @@ const updatePaymentStatus = async (payment, status) => {
                 <span class="font-medium">{{ row.name }}</span>
             </template>
             <template #cell-price_monthly_cents="{ row }">
-                <span class="font-mono text-xs">{{ (row.price_monthly_cents / 100).toFixed(2) }} {{ row.currency }}</span>
+                <span class="text-xs">{{ formatCurrency(row.price_monthly_cents / 100, row.currency || 'USD') }}</span>
             </template>
             <template #cell-price_yearly_cents="{ row }">
-                <span class="font-mono text-xs">{{ (row.price_yearly_cents / 100).toFixed(2) }} {{ row.currency }}</span>
+                <span class="text-xs">{{ formatCurrency(row.price_yearly_cents / 100, row.currency || 'USD') }}</span>
             </template>
             <template #cell-quotas="{ row }">
                 <span class="text-xs">{{ row.jobs_per_day }}/day &middot; {{ row.max_file_size_mb }}MB</span>
@@ -484,10 +558,10 @@ const updatePaymentStatus = async (payment, status) => {
                 <span class="font-medium">{{ row.name }}</span>
             </template>
             <template #cell-credits="{ row }">
-                <span class="font-mono text-xs">{{ row.credits }}</span>
+                <span class="text-xs">{{ row.credits }}</span>
             </template>
             <template #cell-price_cents="{ row }">
-                <span class="font-mono text-xs">{{ (row.price_cents / 100).toFixed(2) }} {{ row.currency }}</span>
+                <span class="text-xs">{{ formatCurrency(row.price_cents / 100, row.currency || 'USD') }}</span>
             </template>
             <template #actions="{ row }">
                 <Button variant="ghost" size="sm" @click="deleteCreditPack(row.id)">
@@ -504,10 +578,17 @@ const updatePaymentStatus = async (payment, status) => {
         <FormSection title="Adjust Member Credits" description="Atomically updates user balance and appends a ledger entry.">
             <div class="grid sm:grid-cols-3 gap-3">
                 <FormField label="Member">
-                    <select v-model="newCreditAdjust.user_id" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="">Select user...</option>
-                        <option v-for="u in userRows" :key="u.id" :value="u.id">{{ u.name }} ({{ u.credits }} cr)</option>
-                    </select>
+                    <Select
+                        :model-value="newCreditAdjust.user_id ? String(newCreditAdjust.user_id) : undefined"
+                        @update:model-value="(v) => (newCreditAdjust.user_id = v)"
+                    >
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select user..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem v-for="u in userRows" :key="u.id" :value="String(u.id)">{{ u.name }} ({{ u.credits }} cr)</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
                 <FormField label="Delta (+/-)"><Input v-model="newCreditAdjust.delta" type="number" /></FormField>
                 <FormField label="Reason"><Input v-model="newCreditAdjust.reason" /></FormField>
@@ -528,12 +609,12 @@ const updatePaymentStatus = async (payment, status) => {
                 {{ row.user?.email }}
             </template>
             <template #cell-delta="{ row }">
-                <span class="font-mono text-xs" :class="row.delta >= 0 ? 'text-emerald-600' : 'text-red-600'">
+                <span class="text-xs" :class="row.delta >= 0 ? 'text-emerald-600' : 'text-red-600'">
                     {{ row.delta >= 0 ? '+' : '' }}{{ row.delta }}
                 </span>
             </template>
             <template #cell-balance_after="{ row }">
-                <span class="font-mono text-xs">{{ row.balance_after }}</span>
+                <span class="text-xs">{{ row.balance_after }}</span>
             </template>
             <template #cell-reason="{ row }">
                 <span class="text-xs">{{ row.reason }}</span>
@@ -552,10 +633,15 @@ const updatePaymentStatus = async (payment, status) => {
             <div class="grid sm:grid-cols-4 gap-3">
                 <FormField label="Code"><Input v-model="newCoupon.code" placeholder="SAVE20" class="uppercase" /></FormField>
                 <FormField label="Type">
-                    <select v-model="newCoupon.discount_type" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="percent">Percent (%)</option>
-                        <option value="fixed">Fixed (cents)</option>
-                    </select>
+                    <Select v-model="newCoupon.discount_type">
+                        <SelectTrigger>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="percent">Percent (%)</SelectItem>
+                            <SelectItem value="fixed">Fixed (cents)</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
                 <FormField label="Value"><Input v-model="newCoupon.discount_value" type="number" min="1" /></FormField>
                 <FormField label="Max Uses (optional)"><Input v-model="newCoupon.max_uses" type="number" min="1" /></FormField>
@@ -573,7 +659,7 @@ const updatePaymentStatus = async (payment, status) => {
             empty-title="No coupons created yet"
         >
             <template #cell-code="{ row }">
-                <span class="font-mono font-semibold">{{ row.code }}</span>
+                <span class="font-semibold">{{ row.code }}</span>
             </template>
             <template #cell-discount="{ row }">
                 <span class="text-xs">{{ row.discount_type === 'percent' ? `${row.discount_value}%` : `${row.discount_value} cents` }}</span>

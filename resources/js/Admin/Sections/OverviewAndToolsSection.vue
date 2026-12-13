@@ -4,6 +4,11 @@ import {
     Button,
     DataTable,
     PageHeader,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
     StatsCard,
     StatusBadge,
     Switch,
@@ -147,7 +152,7 @@ const saveToolOverrides = async () => {
                 empty-description="Processed PDF and image jobs will appear here."
             >
                 <template #cell-id="{ row }">
-                    <span class="font-mono text-xs">{{ row.id }}</span>
+                    <span class="text-xs">{{ row.id }}</span>
                 </template>
                 <template #cell-tool="{ row }">
                     <span class="font-medium">{{ row.tool }}</span>
@@ -182,7 +187,7 @@ const saveToolOverrides = async () => {
             empty-description="Processed PDF and image jobs will appear here."
         >
             <template #cell-id="{ row }">
-                <span class="font-mono text-xs">{{ row.id }}</span>
+                <span class="text-xs">{{ row.id }}</span>
             </template>
             <template #cell-tool="{ row }">
                 <span class="font-medium">{{ row.tool }}</span>
@@ -218,20 +223,25 @@ const saveToolOverrides = async () => {
             <template #cell-name="{ row }">
                 <div>
                     <p class="font-medium">{{ row.name }}</p>
-                    <p class="text-xs font-mono text-muted-foreground">{{ row.slug }}</p>
+                    <p class="text-xs text-muted-foreground">{{ row.slug }}</p>
                 </div>
             </template>
             <template #cell-category="{ row }">
                 <span class="text-xs uppercase">{{ row.category }}</span>
             </template>
             <template #cell-tier="{ row }">
-                <select v-model="row.tier" class="rounded-md border border-input bg-background px-2 py-1 text-xs">
-                    <option value="free">free</option>
-                    <option value="pro">pro</option>
-                </select>
+                <Select v-model="row.tier">
+                    <SelectTrigger class="h-8 w-24 text-xs">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="free">free</SelectItem>
+                        <SelectItem value="pro">pro</SelectItem>
+                    </SelectContent>
+                </Select>
             </template>
             <template #cell-requires_binary="{ row }">
-                <span class="font-mono text-xs text-muted-foreground">{{ row.requires_binary || 'Pure PHP' }}</span>
+                <span class="text-xs text-muted-foreground">{{ row.requires_binary || 'Pure PHP' }}</span>
             </template>
             <template #cell-enabled="{ row }">
                 <Switch v-model="row.enabled" />

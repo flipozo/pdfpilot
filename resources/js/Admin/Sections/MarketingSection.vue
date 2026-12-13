@@ -10,6 +10,11 @@ import {
     FormSection,
     Input,
     PageHeader,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
     Switch,
     Textarea,
 } from '@flipozo/admin-ui';
@@ -124,17 +129,22 @@ const addTranslationKey = () => {
                             <Input v-model="slot.name" />
                         </FormField>
                         <FormField label="Placement">
-                            <select v-model="slot.placement" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                                <option value="header">Header Banner</option>
-                                <option value="tool_top">Above Tool Workspace</option>
-                                <option value="tool_bottom">Below Tool Workspace</option>
-                                <option value="download">Download Page</option>
-                                <option value="footer">Footer Banner</option>
-                            </select>
+                            <Select v-model="slot.placement">
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="header">Header Banner</SelectItem>
+                                    <SelectItem value="tool_top">Above Tool Workspace</SelectItem>
+                                    <SelectItem value="tool_bottom">Below Tool Workspace</SelectItem>
+                                    <SelectItem value="download">Download Page</SelectItem>
+                                    <SelectItem value="footer">Footer Banner</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </FormField>
                     </div>
                     <FormField label="Ad HTML / Script Code">
-                        <Textarea v-model="slot.code" rows="3" class="font-mono text-xs" placeholder="<ins class='adsbygoogle' ...></ins>" />
+                        <Textarea v-model="slot.code" rows="3" class="text-xs" placeholder="<ins class='adsbygoogle' ...></ins>" />
                     </FormField>
                 </CardContent>
             </Card>
@@ -170,7 +180,7 @@ const addTranslationKey = () => {
                 <Input id="adsense_pub_id" v-model="form.ad_settings.adsense_publisher_id" placeholder="ca-pub-..." />
             </FormField>
             <FormField label="ads.txt Content" for-id="ads_txt" help="Served live at /ads.txt">
-                <Textarea id="ads_txt" v-model="form.ad_settings.ads_txt" rows="4" class="font-mono text-xs" />
+                <Textarea id="ads_txt" v-model="form.ad_settings.ads_txt" rows="4" class="text-xs" />
             </FormField>
         </FormSection>
     </div>
@@ -203,7 +213,7 @@ const addTranslationKey = () => {
                 <Switch v-model="form.seo_settings.sitemap_enabled" />
             </div>
             <FormField label="robots.txt Content" for-id="seo_robots_txt" help="Served live at /robots.txt">
-                <Textarea id="seo_robots_txt" v-model="form.seo_settings.robots_txt" rows="4" class="font-mono text-xs" />
+                <Textarea id="seo_robots_txt" v-model="form.seo_settings.robots_txt" rows="4" class="text-xs" />
             </FormField>
         </FormSection>
     </div>
@@ -267,12 +277,22 @@ const addTranslationKey = () => {
         <Card>
             <CardContent class="pt-6 space-y-3">
                 <div v-for="(rule, idx) in form.seo_redirects" :key="idx" class="grid sm:grid-cols-12 gap-2 items-center border-b pb-3 last:border-b-0">
-                    <Input v-model="rule.from_path" placeholder="/old-url" class="sm:col-span-4 font-mono text-xs" />
-                    <Input v-model="rule.to_url" placeholder="/new-url or https://..." class="sm:col-span-4 font-mono text-xs" />
-                    <select v-model.number="rule.status_code" class="sm:col-span-2 rounded-md border border-input bg-background px-2 py-2 text-xs">
-                        <option :value="301">301</option>
-                        <option :value="302">302</option>
-                    </select>
+                    <Input v-model="rule.from_path" placeholder="/old-url" class="sm:col-span-4 text-xs" />
+                    <Input v-model="rule.to_url" placeholder="/new-url or https://..." class="sm:col-span-4 text-xs" />
+                    <div class="sm:col-span-2">
+                        <Select
+                            :model-value="String(rule.status_code)"
+                            @update:model-value="(v) => (rule.status_code = Number(v))"
+                        >
+                            <SelectTrigger class="text-xs">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="301">301</SelectItem>
+                                <SelectItem value="302">302</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
                     <div class="sm:col-span-2 flex items-center justify-end gap-2">
                         <Switch v-model="rule.enabled" />
                         <Button variant="ghost" size="sm" @click="removeSeoRedirect(idx)">
@@ -304,7 +324,7 @@ const addTranslationKey = () => {
         <Card>
             <CardContent class="pt-6 space-y-3">
                 <div v-for="(lang, idx) in form.languages" :key="idx" class="grid sm:grid-cols-12 gap-2 items-center border-b pb-3 last:border-b-0">
-                    <Input v-model="lang.code" placeholder="en" class="sm:col-span-2 font-mono text-xs" />
+                    <Input v-model="lang.code" placeholder="en" class="sm:col-span-2 text-xs" />
                     <Input v-model="lang.name" placeholder="English" class="sm:col-span-3 text-sm" />
                     <Input v-model="lang.native_name" placeholder="English" class="sm:col-span-3 text-sm" />
                     <div class="sm:col-span-4 flex items-center justify-end gap-2">
@@ -342,11 +362,16 @@ const addTranslationKey = () => {
             <CardContent class="pt-6 space-y-4">
                 <div class="flex items-center gap-3">
                     <label class="text-sm font-medium">Language:</label>
-                    <select v-model="selectedLangCode" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option v-for="lang in form.languages" :key="lang.code" :value="lang.code">
-                            {{ lang.name }} ({{ lang.code }})
-                        </option>
-                    </select>
+                    <Select v-model="selectedLangCode">
+                        <SelectTrigger class="w-56">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem v-for="lang in form.languages" :key="lang.code" :value="lang.code">
+                                {{ lang.name }} ({{ lang.code }})
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
                 </div>
 
                 <div class="space-y-2">
@@ -355,13 +380,13 @@ const addTranslationKey = () => {
                         :key="key"
                         class="grid sm:grid-cols-12 gap-2 items-center"
                     >
-                        <span class="sm:col-span-4 font-mono text-xs text-muted-foreground">{{ key }}</span>
+                        <span class="sm:col-span-4 text-xs text-muted-foreground">{{ key }}</span>
                         <Input v-model="form.translations[selectedLangCode][key]" class="sm:col-span-8" />
                     </div>
                 </div>
 
                 <div class="pt-3 border-t flex flex-col sm:flex-row gap-2">
-                    <Input v-model="newTransKey" placeholder="New key (e.g. hero.cta)" class="sm:w-56 font-mono text-xs" />
+                    <Input v-model="newTransKey" placeholder="New key (e.g. hero.cta)" class="sm:w-56 text-xs" />
                     <Input v-model="newTransVal" placeholder="Translated text..." class="flex-1" />
                     <Button variant="outline" @click="addTranslationKey">
                         <Plus class="w-4 h-4 mr-1.5" />

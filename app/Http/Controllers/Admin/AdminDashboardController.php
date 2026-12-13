@@ -20,6 +20,8 @@ use App\Models\TaxRate;
 use App\Models\ToolJob;
 use App\Models\User;
 use App\Pdf\BinaryDetector;
+use App\Rules\ValidCurrency;
+use App\Services\BackupService;
 use App\Services\InstallerService;
 use App\Services\SiteDoctorService;
 use App\Services\ToolAvailability;
@@ -29,10 +31,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class AdminDashboardController extends Controller
@@ -42,6 +44,7 @@ class AdminDashboardController extends Controller
         BinaryDetector $detector,
         SiteDoctorService $doctor,
         ToolAvailability $availability,
+        BackupService $backupService,
     ): View {
         $stats = [
             'total_users' => User::query()->count(),
@@ -127,6 +130,11 @@ class AdminDashboardController extends Controller
             ],
             'appearance' => array_merge($defaults['appearance'], (array) Setting::getValue('appearance', [])),
             'email_templates' => array_merge($defaults['email_templates'], (array) Setting::getValue('email_templates', [])),
+            'mailing_settings' => array_merge($defaults['mailing_settings'], (array) Setting::getValue('mailing_settings', [])),
+            'email_reminders' => array_merge($defaults['email_reminders'], (array) Setting::getValue('email_reminders', [])),
+            'email_notifications' => array_replace_recursive($defaults['email_notifications'], (array) Setting::getValue('email_notifications', [])),
+            'email_reminders' => array_merge($defaults['email_reminders'], (array) Setting::getValue('email_reminders', [])),
+            'email_notifications' => array_replace_recursive($defaults['email_notifications'], (array) Setting::getValue('email_notifications', [])),
             'spam_protection' => array_merge($defaults['spam_protection'], (array) Setting::getValue('spam_protection', []), [
                 'captcha_secret_key_set' => filled(Setting::getValue('captcha_secret_key')),
             ]),
@@ -142,8 +150,14 @@ class AdminDashboardController extends Controller
             'contact_form' => array_merge($defaults['contact_form'], (array) Setting::getValue('contact_form', [])),
             'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
             'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
-            'payment_settings' => array_merge($defaults['payment_settings'], (array) Setting::getValue('payment_settings', [])),
+            'payment_settings' => array_merge($defaults['payment_settings'], (array) Setting::getValue('payment_settings', []), [
+                'payments_count' => Payment::query()->count(),
+            ]),
+            'store_settings' => array_merge($defaults['store_settings'], (array) Setting::getValue('store_settings', [])),
             'signin_settings' => array_merge($defaults['signin_settings'], (array) Setting::getValue('signin_settings', [])),
+            'backup_settings' => array_merge($defaults['backup_settings'], (array) Setting::getValue('backup_settings', []), [
+                'archive_password_set' => filled(config('backup.backup.password')),
+            ]),
             'tool_overrides' => (array) Setting::getValue('tool_overrides', []),
             'binaries' => $binaries,
         ];
@@ -210,7 +224,7 @@ class AdminDashboardController extends Controller
             'sales' => $sales,
             'content' => $content,
             'mediaItems' => $mediaItems,
-            'backups' => $this->listBackups(),
+            'backups' => $backupService->listBackups(),
             'doctor' => $doctor->diagnose(),
             'auditLogs' => $this->formatAuditLogs(),
             'adminUser' => [
@@ -225,7 +239,7 @@ class AdminDashboardController extends Controller
     {
         $validated = $request->validate([
             'app_name' => ['required', 'string', 'max:100'],
-            'app_url' => ['required', 'url', 'max:255'],
+            'app_url' => ['sometimes', 'nullable', 'url', 'max:255'],
             'site_description' => ['nullable', 'string', 'max:255'],
             'shared_hosting' => ['required', 'boolean'],
             'one_click_login' => ['required', 'boolean'],
@@ -254,8 +268,48 @@ class AdminDashboardController extends Controller
             'mail.scheme' => ['nullable', 'string', 'max:20'],
             'mail.from_address' => ['nullable', 'email', 'max:255'],
             'mail.from_name' => ['nullable', 'string', 'max:100'],
+            'mailing_settings' => ['nullable', 'array'],
+            'mailing_settings.reply_to_name' => ['nullable', 'string', 'max:100'],
+            'mailing_settings.reply_to_email' => ['nullable', 'email', 'max:255'],
+            'mailing_settings.email_footer' => ['nullable', 'string', 'max:10000'],
+            'mailing_settings.admin_email' => ['nullable', 'email', 'max:255'],
+            'email_reminders' => ['nullable', 'array'],
+            'email_reminders.enabled' => ['nullable', 'boolean'],
+            'email_reminders.trial_ending_enabled' => ['nullable', 'boolean'],
+            'email_reminders.trial_ending_days' => ['nullable', 'integer', 'min:1', 'max:14'],
+            'email_reminders.yearly_enabled' => ['nullable', 'boolean'],
+            'email_reminders.yearly_days' => ['nullable', 'integer', 'min:7', 'max:90'],
+            'email_reminders.half_yearly_enabled' => ['nullable', 'boolean'],
+            'email_reminders.half_yearly_days' => ['nullable', 'integer', 'min:7', 'max:60'],
+            'email_reminders.quarterly_enabled' => ['nullable', 'boolean'],
+            'email_reminders.quarterly_days' => ['nullable', 'integer', 'min:7', 'max:60'],
+            'email_reminders.monthly_enabled' => ['nullable', 'boolean'],
+            'email_reminders.monthly_days' => ['nullable', 'integer', 'min:3', 'max:28'],
+            'email_notifications' => ['nullable', 'array'],
+            'email_notifications.*.enabled' => ['nullable', 'boolean'],
+            'email_notifications.*.subject' => ['nullable', 'string', 'max:255'],
+            'email_notifications.*.body_type' => ['nullable', 'string', 'in:default,custom'],
+            'email_notifications.*.custom_body' => ['nullable', 'string', 'max:20000'],
+            'email_reminders' => ['nullable', 'array'],
+            'email_reminders.enabled' => ['nullable', 'boolean'],
+            'email_reminders.trial_ending_enabled' => ['nullable', 'boolean'],
+            'email_reminders.trial_ending_days' => ['nullable', 'integer', 'min:1', 'max:14'],
+            'email_reminders.yearly_enabled' => ['nullable', 'boolean'],
+            'email_reminders.yearly_days' => ['nullable', 'integer', 'min:7', 'max:90'],
+            'email_reminders.half_yearly_enabled' => ['nullable', 'boolean'],
+            'email_reminders.half_yearly_days' => ['nullable', 'integer', 'min:7', 'max:60'],
+            'email_reminders.quarterly_enabled' => ['nullable', 'boolean'],
+            'email_reminders.quarterly_days' => ['nullable', 'integer', 'min:7', 'max:60'],
+            'email_reminders.monthly_enabled' => ['nullable', 'boolean'],
+            'email_reminders.monthly_days' => ['nullable', 'integer', 'min:3', 'max:28'],
+            'email_notifications' => ['nullable', 'array'],
+            'email_notifications.*.enabled' => ['nullable', 'boolean'],
+            'email_notifications.*.subject' => ['nullable', 'string', 'max:255'],
+            'email_notifications.*.body_type' => ['nullable', 'string', 'in:default,custom'],
+            'email_notifications.*.custom_body' => ['nullable', 'string', 'max:20000'],
             'appearance' => ['nullable', 'array'],
             'appearance.brand_name' => ['nullable', 'string', 'max:80'],
+            'appearance.logo_url' => ['nullable', 'string', 'max:500'],
             'appearance.primary_color' => ['nullable', 'string', 'max:20'],
             'appearance.footer_text' => ['nullable', 'string', 'max:255'],
             'appearance.show_pricing' => ['nullable', 'boolean'],
@@ -335,19 +389,53 @@ class AdminDashboardController extends Controller
             'footer_settings.links.*.label' => ['required_with:footer_settings.links', 'string', 'max:80'],
             'footer_settings.links.*.url' => ['required_with:footer_settings.links', 'string', 'max:255'],
             'payment_settings' => ['nullable', 'array'],
-            'payment_settings.currency' => ['nullable', 'string', 'size:3'],
+            'payment_settings.currency' => ['nullable', 'string', 'size:3', new ValidCurrency],
+            'payment_settings.number_format' => ['nullable', 'string', 'in:comma_dot,dot_comma'],
+            'payment_settings.currency_format' => ['nullable', 'string', 'in:symbol_before,symbol_after,iso_before,iso_after,symbol_iso,iso_symbol,iso_symbol_before'],
             'payment_settings.stripe_enabled' => ['nullable', 'boolean'],
             'payment_settings.manual_payments_enabled' => ['nullable', 'boolean'],
+            'payment_settings.manual_instructions' => ['nullable', 'string', 'max:2000'],
             'payment_settings.invoice_prefix' => ['nullable', 'string', 'max:20'],
+            'payment_settings.min_receipt_number' => ['nullable', 'integer', 'min:1', 'max:999999999'],
+            'payment_settings.gateway_order' => ['nullable', 'array'],
+            'payment_settings.gateway_order.*' => ['string', 'max:40'],
+            'payment_settings.gateways' => ['nullable', 'array'],
+            'store_settings' => ['nullable', 'array'],
+            'store_settings.store_name' => ['nullable', 'string', 'max:120'],
+            'store_settings.support_email' => ['nullable', 'email', 'max:255'],
+            'store_settings.business_address' => ['nullable', 'string', 'max:500'],
+            'store_settings.tax_id' => ['nullable', 'string', 'max:80'],
+            'store_settings.prices_include_tax' => ['nullable', 'boolean'],
+            'store_settings.enable_coupons' => ['nullable', 'boolean'],
+            'store_settings.enable_regional_pricing' => ['nullable', 'boolean'],
+            'store_settings.receipt_footer' => ['nullable', 'string', 'max:500'],
             'signin_settings' => ['nullable', 'array'],
             'signin_settings.registration_enabled' => ['nullable', 'boolean'],
             'signin_settings.require_email_verification' => ['nullable', 'boolean'],
+            'signin_settings.social_login_enabled' => ['nullable', 'boolean'],
+            'signin_settings.google_enabled' => ['nullable', 'boolean'],
+            'signin_settings.github_enabled' => ['nullable', 'boolean'],
+            'signin_settings.google_storage' => ['nullable', 'string', 'in:database,env'],
+            'signin_settings.github_storage' => ['nullable', 'string', 'in:database,env'],
+            'backup_settings' => ['nullable', 'array'],
+            'backup_settings.default_scope' => ['nullable', 'string', 'in:db,files,full'],
+            'backup_settings.schedule_enabled' => ['nullable', 'boolean'],
+            'backup_settings.schedule_frequency' => ['nullable', 'string', 'in:daily,weekly'],
+            'backup_settings.schedule_time' => ['nullable', 'string', 'regex:/^\d{2}:\d{2}$/'],
+            'backup_settings.verify_backup' => ['nullable', 'boolean'],
+            'backup_settings.encryption_enabled' => ['nullable', 'boolean'],
+            'backup_settings.archive_password' => ['nullable', 'string', 'max:255'],
+            'backup_settings.keep_all_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'backup_settings.keep_daily_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'backup_settings.keep_weekly_weeks' => ['nullable', 'integer', 'min:0', 'max:520'],
+            'backup_settings.keep_monthly_months' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'backup_settings.keep_yearly_years' => ['nullable', 'integer', 'min:0', 'max:50'],
+            'backup_settings.max_storage_mb' => ['nullable', 'integer', 'min:0', 'max:1048576'],
             'tool_overrides' => ['nullable', 'array'],
         ]);
 
         $envUpdates = [
             'APP_NAME' => $validated['app_name'],
-            'APP_URL' => rtrim($validated['app_url'], '/'),
             'PDFTOOLS_SHARED_HOSTING' => $validated['shared_hosting'] ? 'true' : 'false',
             'ONE_CLICK_LOGIN_ENABLED' => $validated['one_click_login'] ? 'true' : 'false',
             'PDFTOOLS_MAX_FILE_MB' => (string) $validated['max_file_size_mb'],
@@ -362,6 +450,10 @@ class AdminDashboardController extends Controller
             'STRIPE_PRICE_PRO_MONTHLY' => (string) ($validated['stripe_price_pro_monthly'] ?? ''),
             'STRIPE_PRICE_PRO_YEARLY' => (string) ($validated['stripe_price_pro_yearly'] ?? ''),
         ];
+
+        if (! empty($validated['app_url'])) {
+            $envUpdates['APP_URL'] = rtrim($validated['app_url'], '/');
+        }
 
         if (isset($validated['mail']) && is_array($validated['mail'])) {
             $mail = $validated['mail'];
@@ -387,6 +479,9 @@ class AdminDashboardController extends Controller
         if (filled($validated['stripe_secret'] ?? null)) {
             $envUpdates['STRIPE_SECRET'] = (string) $validated['stripe_secret'];
         }
+        if (filled($validated['backup_settings']['archive_password'] ?? null)) {
+            $envUpdates['BACKUP_ARCHIVE_PASSWORD'] = (string) $validated['backup_settings']['archive_password'];
+        }
 
         $binaryEnvMap = [
             'qpdf' => 'PDFTOOLS_QPDF',
@@ -411,11 +506,28 @@ class AdminDashboardController extends Controller
             'site_description' => (string) ($validated['site_description'] ?? ''),
         ];
 
-        if (isset($validated['appearance'])) {
-            $dbSettings['appearance'] = $validated['appearance'];
-        }
+        $appearance = isset($validated['appearance'])
+            ? $validated['appearance']
+            : (array) Setting::getValue('appearance', Setting::defaults()['appearance']);
+        $appearance['brand_name'] = $validated['app_name'];
+        $dbSettings['appearance'] = $appearance;
         if (isset($validated['email_templates'])) {
             $dbSettings['email_templates'] = $validated['email_templates'];
+        }
+        if (isset($validated['mailing_settings'])) {
+            $dbSettings['mailing_settings'] = $validated['mailing_settings'];
+        }
+        if (isset($validated['email_reminders'])) {
+            $dbSettings['email_reminders'] = $validated['email_reminders'];
+        }
+        if (isset($validated['email_notifications'])) {
+            $dbSettings['email_notifications'] = $validated['email_notifications'];
+        }
+        if (isset($validated['email_reminders'])) {
+            $dbSettings['email_reminders'] = $validated['email_reminders'];
+        }
+        if (isset($validated['email_notifications'])) {
+            $dbSettings['email_notifications'] = $validated['email_notifications'];
         }
         if (isset($validated['spam_protection'])) {
             $spam = $validated['spam_protection'];
@@ -463,10 +575,22 @@ class AdminDashboardController extends Controller
             $dbSettings['footer_settings'] = $validated['footer_settings'];
         }
         if (isset($validated['payment_settings'])) {
-            $dbSettings['payment_settings'] = $validated['payment_settings'];
+            $paymentSettings = $validated['payment_settings'];
+            if (! empty($paymentSettings['currency'])) {
+                $paymentSettings['currency'] = strtoupper((string) $paymentSettings['currency']);
+            }
+            $dbSettings['payment_settings'] = $paymentSettings;
+        }
+        if (isset($validated['store_settings'])) {
+            $dbSettings['store_settings'] = $validated['store_settings'];
         }
         if (isset($validated['signin_settings'])) {
             $dbSettings['signin_settings'] = $validated['signin_settings'];
+        }
+        if (isset($validated['backup_settings'])) {
+            $backup = $validated['backup_settings'];
+            unset($backup['archive_password'], $backup['archive_password_set']);
+            $dbSettings['backup_settings'] = $backup;
         }
         if (isset($validated['tool_overrides'])) {
             $dbSettings['tool_overrides'] = $validated['tool_overrides'];
@@ -563,8 +687,9 @@ class AdminDashboardController extends Controller
         ]);
     }
 
-    public function runSystemTool(Request $request, string $action): JsonResponse
+    public function runSystemTool(Request $request, string $action, ?BackupService $backupService = null): JsonResponse
     {
+        $backupService ??= app(BackupService::class);
         $allowed = [
             'clear-cache',
             'cache-config',
@@ -574,7 +699,10 @@ class AdminDashboardController extends Controller
             'storage-link',
             'clear-logs',
             'run-backup',
+            'run-backup-files',
+            'run-backup-full',
             'clean-backups',
+            'monitor-backups',
         ];
 
         if (! in_array($action, $allowed, true)) {
@@ -593,8 +721,11 @@ class AdminDashboardController extends Controller
                 'flush-failed-jobs' => $this->runArtisanTool('queue:flush', 'Failed queue jobs flushed.'),
                 'storage-link' => $this->runArtisanTool('storage:link', 'Storage symlink verified/created.'),
                 'clear-logs' => $this->clearLogFile(),
-                'run-backup' => $this->runArtisanTool('backup:run', 'Backup created via Spatie Laravel Backup.', ['--only-db' => true, '--disable-notifications' => true]),
-                'clean-backups' => $this->runArtisanTool('backup:clean', 'Old backups cleaned up.', ['--disable-notifications' => true]),
+                'run-backup' => $backupService->runBackup('db'),
+                'run-backup-files' => $backupService->runBackup('files'),
+                'run-backup-full' => $backupService->runBackup('full'),
+                'clean-backups' => $backupService->cleanBackups(),
+                'monitor-backups' => $backupService->monitorBackups(),
             };
 
             $this->logAdminActivity($request, 'system_tool.executed', $action);
@@ -602,7 +733,7 @@ class AdminDashboardController extends Controller
             return response()->json([
                 'ok' => true,
                 'message' => $message,
-                'backups' => $this->listBackups(),
+                'backups' => $backupService->listBackups(),
             ]);
         } catch (Throwable $e) {
             return response()->json([
@@ -766,40 +897,32 @@ class AdminDashboardController extends Controller
         }
     }
 
-    /**
-     * @return list<array{name: string, size: int, last_modified: string}>
-     */
-    protected function listBackups(): array
+    public function downloadBackup(string $file, BackupService $backupService): StreamedResponse
     {
-        $diskName = (string) (config('backup.backup.destination.disks')[0] ?? 'local');
-        $folder = (string) config('backup.backup.name', config('app.name', 'Laravel'));
-
-        try {
-            $disk = Storage::disk($diskName);
-            if (! $disk->exists($folder)) {
-                return [];
-            }
-
-            return collect($disk->files($folder))
-                ->filter(fn (string $path): bool => str_ends_with($path, '.zip'))
-                ->map(fn (string $path): array => [
-                    'name' => basename($path),
-                    'size' => $disk->size($path),
-                    'last_modified' => date('Y-m-d H:i:s', $disk->lastModified($path)),
-                ])
-                ->values()
-                ->all();
-        } catch (Throwable) {
-            return [];
-        }
+        return $backupService->downloadBackup($file);
     }
 
-    /**
-     * @param  array<string, mixed>  $params
-     */
+    public function deleteBackup(Request $request, string $file, BackupService $backupService): JsonResponse
+    {
+        $backupService->deleteBackup($file);
+        $this->logAdminActivity($request, 'backup.deleted', $file);
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Backup archive deleted.',
+            'backups' => $backupService->listBackups(),
+        ]);
+    }
+
     protected function runArtisanTool(string $command, string $message, array $params = []): string
     {
-        Artisan::call($command, $params);
+        $exitCode = Artisan::call($command, $params);
+
+        if ($exitCode !== 0) {
+            $output = trim(Artisan::output());
+            $summary = $output !== '' ? (strtok($output, "\n#") ?: $output) : "Command {$command} failed with exit code {$exitCode}.";
+            throw new \RuntimeException(trim($summary));
+        }
 
         return $message;
     }

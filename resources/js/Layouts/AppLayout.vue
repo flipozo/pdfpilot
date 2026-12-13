@@ -135,7 +135,13 @@ const respondConsent = (choice) => {
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
                 <div class="flex items-center gap-6">
                     <Link href="/" class="flex items-center gap-2 font-bold text-xl tracking-tight text-[#33333b] min-h-[44px]">
-                        <span class="w-7 h-7 rounded-lg bg-[#e5322d] text-white inline-flex items-center justify-center text-xs font-extrabold">
+                        <img
+                            v-if="appearance.logo_url"
+                            :src="appearance.logo_url"
+                            :alt="appearance.brand_name || 'Logo'"
+                            class="h-7 w-auto max-w-[140px] object-contain rounded"
+                        />
+                        <span v-else class="w-7 h-7 rounded-lg bg-[#e5322d] text-white inline-flex items-center justify-center text-xs font-extrabold">
                             P
                         </span>
                         <span>{{ appearance.brand_name === 'PDFTools' ? 'PDFPilot' : (appearance.brand_name || 'PDFPilot') }}</span>
@@ -300,7 +306,13 @@ const respondConsent = (choice) => {
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
                     <div class="col-span-2 md:col-span-1 space-y-3">
                         <div class="flex items-center gap-2 font-bold text-lg text-[#33333b]">
-                            <span class="w-6 h-6 rounded-md bg-[#e5322d] text-white inline-flex items-center justify-center text-xs font-extrabold">P</span>
+                            <img
+                                v-if="appearance.logo_url"
+                                :src="appearance.logo_url"
+                                :alt="appearance.brand_name || 'Logo'"
+                                class="h-6 w-auto max-w-[120px] object-contain rounded"
+                            />
+                            <span v-else class="w-6 h-6 rounded-md bg-[#e5322d] text-white inline-flex items-center justify-center text-xs font-extrabold">P</span>
                             <span>{{ appearance.brand_name === 'PDFTools' ? 'PDFPilot' : (appearance.brand_name || 'PDFPilot') }}</span>
                         </div>
                         <p class="text-xs leading-relaxed">

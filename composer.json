@@ -23,7 +23,8 @@
         "spatie/laravel-pdf": "^2.14",
         "spatie/laravel-permission": "^8.6",
         "spatie/laravel-sitemap": "^8.2",
-        "spatie/laravel-translatable": "^6.15"
+        "spatie/laravel-translatable": "^6.15",
+        "symfony/intl": "*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

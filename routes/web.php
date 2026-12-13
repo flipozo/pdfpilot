@@ -73,6 +73,12 @@ Route::middleware('auth')->group(function (): void {
         Route::patch('/users/{user}/role', [AdminDashboardController::class, 'updateUserRole'])->name('users.role');
         Route::post('/site-doctor/run', [AdminDashboardController::class, 'runSiteDoctor'])->name('site-doctor.run');
         Route::post('/system-tools/{action}', [AdminDashboardController::class, 'runSystemTool'])->name('system-tools.run');
+        Route::get('/backups/{file}/download', [AdminDashboardController::class, 'downloadBackup'])
+            ->where('file', '[A-Za-z0-9._-]+\.zip')
+            ->name('backups.download');
+        Route::delete('/backups/{file}', [AdminDashboardController::class, 'deleteBackup'])
+            ->where('file', '[A-Za-z0-9._-]+\.zip')
+            ->name('backups.destroy');
         Route::get('/audit-logs', [AdminDashboardController::class, 'auditLogs'])->name('audit-logs.index');
         Route::delete('/audit-logs', [AdminDashboardController::class, 'clearAuditLogs'])->name('audit-logs.clear');
         Route::post('/media', [AdminDashboardController::class, 'uploadMedia'])->name('media.store');

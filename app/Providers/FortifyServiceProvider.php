@@ -6,6 +6,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Models\Setting;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -41,17 +42,11 @@ class FortifyServiceProvider extends ServiceProvider
             'canResetPassword' => Route::has('password.request'),
             'status' => session('status'),
             'oneClickLoginEnabled' => (bool) config('auth.one_click_login'),
-            'socialProviders' => [
-                'google' => filled(config('services.google.client_id')),
-                'github' => filled(config('services.github.client_id')),
-            ],
+            'socialProviders' => $this->enabledSocialProviders(),
         ]));
 
         Fortify::registerView(fn () => Inertia::render('Auth/Register', [
-            'socialProviders' => [
-                'google' => filled(config('services.google.client_id')),
-                'github' => filled(config('services.github.client_id')),
-            ],
+            'socialProviders' => $this->enabledSocialProviders(),
         ]));
 
         Fortify::requestPasswordResetLinkView(fn () => Inertia::render('Auth/ForgotPassword', [
@@ -82,5 +77,22 @@ class FortifyServiceProvider extends ServiceProvider
                 ($credentialId ?: $request->session()->getId()).'|'.$request->ip()
             );
         });
+    }
+
+    /**
+     * @return array{google: bool, github: bool}
+     */
+    protected function enabledSocialProviders(): array
+    {
+        $signin = array_merge(Setting::defaults()['signin_settings'], (array) Setting::getValue('signin_settings', []));
+
+        return [
+            'google' => (bool) ($signin['google_enabled'] ?? true)
+                && filled(config('services.google.client_id'))
+                && filled(config('services.google.client_secret')),
+            'github' => (bool) ($signin['github_enabled'] ?? true)
+                && filled(config('services.github.client_id'))
+                && filled(config('services.github.client_secret')),
+        ];
     }
 }

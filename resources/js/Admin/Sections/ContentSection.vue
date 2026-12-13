@@ -10,6 +10,11 @@ import {
     FormSection,
     Input,
     PageHeader,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
     StatusBadge,
     Switch,
     Textarea,
@@ -37,6 +42,7 @@ const faqsList = ref((props.content?.faqs || []).map((f) => ({ ...f })));
 const messagesList = ref((props.content?.messages || []).map((m) => ({ ...m })));
 const mediaList = ref((props.mediaItems || []).map((m) => ({ ...m })));
 const uploadingMedia = ref(false);
+const mediaFileInput = ref(null);
 
 const newPage = reactive({ title: '', slug: '', meta_description: '', content: '', is_published: true });
 const newCategory = reactive({ name: '', slug: '', description: '' });
@@ -230,7 +236,7 @@ const categoryColumns = [
     <div v-if="activeTab === 'content-pages'" class="space-y-6">
         <PageHeader title="Pages" />
 
-        <FormSection title="Create Page" description="Published pages are immediately live on the storefront.">
+        <FormSection title="Create Page" description="Published pages are immediately live on the site.">
             <div class="grid sm:grid-cols-2 gap-3">
                 <FormField label="Page Title">
                     <Input v-model="newPage.title" placeholder="About Us" />
@@ -268,7 +274,7 @@ const categoryColumns = [
                 <span class="font-medium">{{ row.title }}</span>
             </template>
             <template #cell-slug="{ row }">
-                <a :href="`/p/${row.slug}`" target="_blank" class="font-mono text-xs underline">/p/{{ row.slug }}</a>
+                <a :href="`/p/${row.slug}`" target="_blank" class="text-xs underline">/p/{{ row.slug }}</a>
             </template>
             <template #cell-is_published="{ row }">
                 <StatusBadge :status="row.is_published ? 'success' : 'neutral'" :label="row.is_published ? 'Published' : 'Draft'" />
@@ -285,11 +291,11 @@ const categoryColumns = [
     <div v-if="activeTab === 'content-media'" class="space-y-6">
         <PageHeader title="Media Library">
             <template #actions>
-                <label class="inline-flex items-center gap-2 rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium cursor-pointer hover:opacity-90">
-                    <Plus class="w-4 h-4" />
-                    <span>{{ uploadingMedia ? 'Uploading...' : 'Upload File' }}</span>
-                    <input type="file" class="hidden" :disabled="uploadingMedia" @change="handleMediaUpload" />
-                </label>
+                <input ref="mediaFileInput" type="file" class="hidden" :disabled="uploadingMedia" @change="handleMediaUpload" />
+                <Button type="button" :loading="uploadingMedia" @click="mediaFileInput?.click()">
+                    <Plus class="w-4 h-4 mr-1.5" />
+                    {{ uploadingMedia ? 'Uploading...' : 'Add Media' }}
+                </Button>
             </template>
         </PageHeader>
 
@@ -304,13 +310,13 @@ const categoryColumns = [
                 <span class="font-medium">{{ row.file_name }}</span>
             </template>
             <template #cell-mime_type="{ row }">
-                <span class="text-xs font-mono">{{ row.mime_type }}</span>
+                <span class="text-xs">{{ row.mime_type }}</span>
             </template>
             <template #cell-size="{ row }">
-                <span class="text-xs font-mono">{{ (row.size / 1024).toFixed(1) }} KB</span>
+                <span class="text-xs">{{ (row.size / 1024).toFixed(1) }} KB</span>
             </template>
             <template #cell-url="{ row }">
-                <a :href="row.url" target="_blank" class="text-xs font-mono underline">Open</a>
+                <a :href="row.url" target="_blank" class="text-xs underline">Open</a>
             </template>
             <template #actions="{ row }">
                 <Button variant="ghost" size="sm" @click="deleteMediaItem(row.id)">
@@ -330,10 +336,18 @@ const categoryColumns = [
                     <Input v-model="newPost.title" placeholder="How to Merge PDFs" />
                 </FormField>
                 <FormField label="Category">
-                    <select v-model="newPost.blog_category_id" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="">Uncategorized</option>
-                        <option v-for="c in categoriesList" :key="c.id" :value="c.id">{{ c.name }}</option>
-                    </select>
+                    <Select
+                        :model-value="newPost.blog_category_id ? String(newPost.blog_category_id) : 'none'"
+                        @update:model-value="(v) => (newPost.blog_category_id = v === 'none' ? '' : v)"
+                    >
+                        <SelectTrigger>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="none">Uncategorized</SelectItem>
+                            <SelectItem v-for="c in categoriesList" :key="c.id" :value="String(c.id)">{{ c.name }}</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </FormField>
             </div>
             <FormField label="Excerpt">
@@ -413,7 +427,7 @@ const categoryColumns = [
                 <span class="font-medium">{{ row.name }}</span>
             </template>
             <template #cell-slug="{ row }">
-                <span class="font-mono text-xs">{{ row.slug }}</span>
+                <span class="text-xs">{{ row.slug }}</span>
             </template>
             <template #actions="{ row }">
                 <Button variant="ghost" size="sm" @click="deleteCategory(row.id)">
@@ -541,7 +555,7 @@ const categoryColumns = [
             </template>
         </PageHeader>
 
-        <FormSection title="Top Banner" description="Rendered above the storefront header when enabled.">
+        <FormSection title="Top Banner" description="Rendered above the site header when enabled.">
             <div class="flex items-center justify-between py-2">
                 <div>
                     <p class="text-sm font-medium">Enable Announcement Bar</p>
@@ -563,7 +577,7 @@ const categoryColumns = [
             <FormField label="Background Color">
                 <div class="flex items-center gap-3">
                     <input v-model="form.announcement_bar.bg_color" type="color" class="h-9 w-14 rounded border border-input cursor-pointer" />
-                    <Input v-model="form.announcement_bar.bg_color" class="max-w-xs font-mono" />
+                    <Input v-model="form.announcement_bar.bg_color" class="max-w-xs" />
                 </div>
             </FormField>
             <div class="flex items-center justify-between py-2">
@@ -590,7 +604,7 @@ const categoryColumns = [
             </template>
         </PageHeader>
 
-        <FormSection title="Footer Content" description="Rendered at the bottom of every storefront page.">
+        <FormSection title="Footer Content" description="Rendered at the bottom of every site page.">
             <FormField label="Footer Description">
                 <Input v-model="form.footer_settings.description" />
             </FormField>
@@ -601,7 +615,7 @@ const categoryColumns = [
                 <p class="text-sm font-medium">Footer Links</p>
                 <div v-for="(link, idx) in form.footer_settings.links" :key="idx" class="flex items-center gap-2">
                     <Input v-model="link.label" placeholder="Label" class="w-40" />
-                    <Input v-model="link.url" placeholder="/path" class="flex-1 font-mono text-xs" />
+                    <Input v-model="link.url" placeholder="/path" class="flex-1 text-xs" />
                     <Button variant="ghost" size="sm" @click="removeFooterLink(idx)">
                         <Trash2 class="w-4 h-4 text-destructive" />
                     </Button>

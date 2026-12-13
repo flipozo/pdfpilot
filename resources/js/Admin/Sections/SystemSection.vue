@@ -10,6 +10,11 @@ import {
     DataTable,
     Input,
     PageHeader,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
     StatsCard,
     StatusBadge,
     useToast,
@@ -17,6 +22,7 @@ import {
 import {
     AlertTriangle,
     CheckCircle2,
+    Download,
     FileText,
     HardDrive,
     Heart,
@@ -144,18 +150,42 @@ const systemToolActions = [
     },
     {
         id: 'run-backup',
-        title: 'Create Database Backup',
-        description: 'Runs Spatie Laravel Backup (--only-db) to create a ZIP archive.',
-        button: 'Run Backup',
+        title: 'Backup Database Only',
+        description: 'Runs Spatie Laravel Backup (--only-db) to archive only the database.',
+        button: 'DB Backup',
+        icon: HardDrive,
+        variant: 'outline',
+    },
+    {
+        id: 'run-backup-files',
+        title: 'Backup Files Only',
+        description: 'Runs Spatie Laravel Backup (--only-files) to archive app & storage files.',
+        button: 'Files Backup',
+        icon: FileText,
+        variant: 'outline',
+    },
+    {
+        id: 'run-backup-full',
+        title: 'Full Backup (DB + Files)',
+        description: 'Runs full Spatie backup (database + uploaded files & config).',
+        button: 'Full Backup',
         icon: HardDrive,
         variant: 'outline',
     },
     {
         id: 'clean-backups',
         title: 'Cleanup Old Backups',
-        description: 'Prunes old backup archives according to config/backup.php.',
+        description: 'Prunes old backup archives according to your retention settings.',
         button: 'Clean Backups',
         icon: Trash2,
+        variant: 'outline',
+    },
+    {
+        id: 'monitor-backups',
+        title: 'Monitor Backup Health',
+        description: 'Runs Spatie backup:monitor to verify backup age and storage thresholds.',
+        button: 'Monitor Health',
+        icon: CheckCircle2,
         variant: 'outline',
     },
 ];
@@ -172,6 +202,18 @@ const executeSystemTool = async (actionId) => {
         toast.error('System tool failed', err.message);
     } finally {
         runningTool.value = null;
+    }
+};
+
+const deleteBackupFile = async (name) => {
+    try {
+        const res = await apiRequest(`/admin/backups/${encodeURIComponent(name)}`, 'DELETE');
+        if (Array.isArray(res.backups)) {
+            backupsList.value = res.backups;
+        }
+        toast.success('Backup deleted', res.message);
+    } catch (err) {
+        toast.error('Failed to delete backup', err.message);
     }
 };
 
@@ -278,7 +320,7 @@ watch(() => props.activeTab, (tab) => {
             </Card>
         </div>
 
-        <div v-if="backupsList.length > 0" class="space-y-3">
+        <div class="space-y-3">
             <h2 class="text-base font-semibold text-title">Backup Archives (Spatie Laravel Backup)</h2>
             <DataTable
                 :rows="backupsList"
@@ -288,13 +330,34 @@ watch(() => props.activeTab, (tab) => {
                 empty-title="No backup archives"
             >
                 <template #cell-name="{ row }">
-                    <span class="font-mono text-xs">{{ row.name }}</span>
+                    <span class="text-xs">{{ row.name }}</span>
                 </template>
                 <template #cell-size="{ row }">
-                    <span class="font-mono text-xs">{{ (row.size / 1024).toFixed(1) }} KB</span>
+                    <span class="text-xs">{{ (row.size / 1024).toFixed(1) }} KB</span>
                 </template>
                 <template #cell-last_modified="{ row }">
                     <span class="text-xs text-muted-foreground">{{ row.last_modified }}</span>
+                </template>
+                <template #actions="{ row }">
+                    <div class="inline-flex items-center gap-1.5">
+                        <Button
+                            as="a"
+                            :href="`/admin/backups/${encodeURIComponent(row.name)}/download`"
+                            download
+                            variant="outline"
+                            size="sm"
+                        >
+                            <Download />
+                            Download
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            @click="deleteBackupFile(row.name)"
+                        >
+                            <Trash2 class="text-destructive" />
+                        </Button>
+                    </div>
                 </template>
             </DataTable>
         </div>
@@ -324,18 +387,22 @@ watch(() => props.activeTab, (tab) => {
                         @keyup.enter="refreshAuditLogs"
                         class="sm:max-w-xs"
                     />
-                    <select
-                        v-model="logActionFilter"
-                        @change="refreshAuditLogs"
-                        class="rounded-md border border-input bg-background px-3 py-2 text-sm sm:w-56"
+                    <Select
+                        :model-value="logActionFilter || '__all__'"
+                        @update:model-value="(v) => { logActionFilter = v === '__all__' ? '' : v; refreshAuditLogs(); }"
                     >
-                        <option value="">All Actions</option>
-                        <option value="settings.updated">settings.updated</option>
-                        <option value="user.role_updated">user.role_updated</option>
-                        <option value="system_tool.executed">system_tool.executed</option>
-                        <option value="site_doctor.checked">site_doctor.checked</option>
-                        <option value="audit_log.cleared">audit_log.cleared</option>
-                    </select>
+                        <SelectTrigger class="sm:w-56">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="__all__">All Actions</SelectItem>
+                            <SelectItem value="settings.updated">settings.updated</SelectItem>
+                            <SelectItem value="user.role_updated">user.role_updated</SelectItem>
+                            <SelectItem value="system_tool.executed">system_tool.executed</SelectItem>
+                            <SelectItem value="site_doctor.checked">site_doctor.checked</SelectItem>
+                            <SelectItem value="audit_log.cleared">audit_log.cleared</SelectItem>
+                        </SelectContent>
+                    </Select>
                     <Button variant="outline" size="sm" @click="refreshAuditLogs">Filter</Button>
                 </div>
 
@@ -350,10 +417,10 @@ watch(() => props.activeTab, (tab) => {
                         <Badge variant="secondary">{{ row.action }}</Badge>
                     </template>
                     <template #cell-target="{ row }">
-                        <span class="font-mono text-xs">{{ row.target || '—' }}</span>
+                        <span class="text-xs">{{ row.target || '—' }}</span>
                     </template>
                     <template #cell-ip_address="{ row }">
-                        <span class="font-mono text-xs text-muted-foreground">{{ row.ip_address || '—' }}</span>
+                        <span class="text-xs text-muted-foreground">{{ row.ip_address || '—' }}</span>
                     </template>
                     <template #cell-created_at="{ row }">
                         <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>

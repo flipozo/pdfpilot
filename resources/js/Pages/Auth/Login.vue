@@ -1,12 +1,10 @@
 <script setup>
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ShieldCheck, User } from '@lucide/vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
 defineProps({
     canResetPassword: { type: Boolean, default: true },
     status: { type: String, default: null },
-    oneClickLoginEnabled: { type: Boolean, default: false },
     socialProviders: {
         type: Object,
         default: () => ({ google: false, github: false }),
@@ -18,15 +16,6 @@ const form = useForm({
     password: '',
     remember: false,
 });
-
-const quickForm = useForm({
-    role: '',
-});
-
-const loginAs = (role) => {
-    quickForm.role = role;
-    quickForm.post('/login/quick');
-};
 </script>
 
 <template>
@@ -64,53 +53,29 @@ const loginAs = (role) => {
                     </Link>
                 </div>
 
-                <button type="submit" :disabled="form.processing || quickForm.processing" class="pp-btn w-full rounded-xl bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9] disabled:opacity-60">
+                <button type="submit" :disabled="form.processing" class="pp-btn w-full rounded-xl bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9] disabled:opacity-60">
                     Log in
                 </button>
 
-                <div class="pt-2 border-t border-neutral-200 space-y-2.5">
+                <div v-if="socialProviders?.google || socialProviders?.github" class="pt-2 border-t border-neutral-200 space-y-2.5">
                     <p class="text-xs font-medium uppercase tracking-wider text-neutral-400 text-center">
                         Or continue with
                     </p>
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid gap-2.5" :class="socialProviders?.google && socialProviders?.github ? 'grid-cols-2' : 'grid-cols-1'">
                         <a
+                            v-if="socialProviders?.google"
                             href="/auth/google/redirect"
                             class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>Google</span>
                         </a>
                         <a
+                            v-if="socialProviders?.github"
                             href="/auth/github/redirect"
                             class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>GitHub</span>
                         </a>
-                    </div>
-                </div>
-
-                <div v-if="oneClickLoginEnabled" class="pt-2 border-t border-neutral-200 space-y-2.5">
-                    <p class="text-xs font-medium uppercase tracking-wider text-neutral-400 text-center">
-                        One-click demo login
-                    </p>
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <button
-                            type="button"
-                            :disabled="form.processing || quickForm.processing"
-                            @click="loginAs('admin')"
-                            class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-100 disabled:opacity-60 transition-colors"
-                        >
-                            <ShieldCheck class="w-4 h-4 text-blue-600" />
-                            <span>Admin</span>
-                        </button>
-                        <button
-                            type="button"
-                            :disabled="form.processing || quickForm.processing"
-                            @click="loginAs('user')"
-                            class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-100 disabled:opacity-60 transition-colors"
-                        >
-                            <User class="w-4 h-4 text-neutral-600" />
-                            <span>User</span>
-                        </button>
                     </div>
                 </div>
 

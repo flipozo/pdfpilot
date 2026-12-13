@@ -13,6 +13,7 @@ class QuickLoginController extends Controller
 {
     public function __invoke(Request $request): Response
     {
+        abort_if(app()->isProduction(), 403);
         abort_unless((bool) config('auth.one_click_login'), 403);
 
         $validated = $request->validate([
