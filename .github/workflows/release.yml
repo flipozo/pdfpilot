@@ -42,6 +42,7 @@ jobs:
 
       - name: Package release ZIPs
         run: |
+          find storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views -mindepth 1 ! -name '.gitignore' -delete
           TAG_NAME="${GITHUB_REF_NAME:-dev}"
           ZIP_NAME="pdfpilot-${TAG_NAME}.zip"
           ZIP_NO_VENDOR="pdfpilot-${TAG_NAME}-no-vendor.zip"
@@ -56,10 +57,6 @@ jobs:
             -x "node_modules/*"
             -x ".env"
             -x ".env.*"
-            -x "storage/logs/*"
-            -x "storage/framework/cache/data/*"
-            -x "storage/framework/sessions/*"
-            -x "storage/framework/views/*"
             -x "database/*.sqlite"
             -x "tests/*"
           )
