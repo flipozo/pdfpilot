@@ -29,9 +29,10 @@ import {
     RefreshCw,
     RotateCcw,
     Trash2,
+    Upload,
     Zap,
 } from '@lucide/vue';
-import { apiRequest } from '../api';
+import { apiRequest, getXsrfToken } from '../api';
 
 const props = defineProps({
     activeTab: { type: String, required: true },
@@ -43,6 +44,40 @@ const props = defineProps({
 const toast = useToast();
 const runningDoctor = ref(false);
 const runningTool = ref(null);
+const updateFileInput = ref(null);
+const uploadingUpdate = ref(false);
+const lastUpdateResult = ref(null);
+
+const handleUpdateUpload = async (event) => {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    uploadingUpdate.value = true;
+    lastUpdateResult.value = null;
+    try {
+        const body = new FormData();
+        body.append('file', file);
+        const response = await fetch('/admin/system-tools/update-upload', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-XSRF-TOKEN': getXsrfToken(),
+            },
+            body,
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.message || `Update failed (${response.status})`);
+        }
+        lastUpdateResult.value = data;
+        toast.success('Update applied', data.message);
+    } catch (err) {
+        toast.error('Update failed', err.message);
+    } finally {
+        uploadingUpdate.value = false;
+        if (event.target) event.target.value = '';
+    }
+};
 const loadingLogs = ref(false);
 const logSearch = ref('');
 const logActionFilter = ref('');
@@ -319,6 +354,44 @@ watch(() => props.activeTab, (tab) => {
                 </CardContent>
             </Card>
         </div>
+
+        <Card>
+            <CardHeader>
+                <CardTitle class="flex items-center gap-2 text-base">
+                    <Upload class="w-4 h-4 text-primary" />
+                    <span>Application Update (Manual ZIP Upload)</span>
+                </CardTitle>
+            </CardHeader>
+            <CardContent class="space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <p class="text-sm text-muted-foreground">
+                        Upload an update <code>.zip</code> package. Protected paths (<code>.env</code>, <code>storage/</code>, <code>public/uploads/</code>) are preserved, and <code>php artisan migrate --force</code> + cache clear run automatically.
+                    </p>
+                    <input
+                        ref="updateFileInput"
+                        type="file"
+                        accept=".zip,application/zip"
+                        class="hidden"
+                        :disabled="uploadingUpdate"
+                        @change="handleUpdateUpload"
+                    />
+                    <Button
+                        type="button"
+                        variant="dashed"
+                        :loading="uploadingUpdate"
+                        class="shrink-0"
+                        @click="updateFileInput?.click()"
+                    >
+                        <Upload class="w-4 h-4 mr-1.5" />
+                        {{ uploadingUpdate ? 'Applying Update...' : 'Upload Update ZIP' }}
+                    </Button>
+                </div>
+                <div v-if="lastUpdateResult" class="rounded-lg border border-border bg-muted/40 p-3 text-xs space-y-1">
+                    <p class="font-medium text-foreground">{{ lastUpdateResult.message }}</p>
+                    <pre v-if="lastUpdateResult.migration_output" class="whitespace-pre-wrap text-muted-foreground">{{ lastUpdateResult.migration_output }}</pre>
+                </div>
+            </CardContent>
+        </Card>
 
         <div class="space-y-3">
             <h2 class="text-base font-semibold text-title">Backup Archives (Spatie Laravel Backup)</h2>

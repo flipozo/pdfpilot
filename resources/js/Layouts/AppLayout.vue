@@ -136,17 +136,10 @@ const respondConsent = (choice) => {
                 <div class="flex items-center gap-6">
                     <Link href="/" class="flex items-center gap-2 font-bold text-xl tracking-tight text-[#33333b] min-h-[44px]">
                         <img
-                            v-if="appearance.logo_url"
-                            :src="appearance.logo_url"
-                            :alt="appearance.brand_name || 'Logo'"
+                            :src="appearance.logo_url || '/assets/images/pdfpilot-logo.svg'"
+                            :alt="appearance.brand_name || 'PDFPilot'"
                             class="h-8 w-auto max-w-[160px] object-contain"
                         />
-                        <template v-else>
-                            <span class="w-7 h-7 rounded-lg bg-[#e5322d] text-white inline-flex items-center justify-center text-xs font-extrabold">
-                                P
-                            </span>
-                            <span>{{ appearance.brand_name === 'PDFTools' ? 'PDFPilot' : (appearance.brand_name || 'PDFPilot') }}</span>
-                        </template>
                     </Link>
 
                     <nav class="hidden lg:flex items-center gap-1 text-[13px] font-semibold uppercase tracking-wide text-[#33333b]" aria-label="Main navigation">
@@ -309,15 +302,10 @@ const respondConsent = (choice) => {
                     <div class="col-span-2 md:col-span-1 space-y-3">
                         <div class="flex items-center gap-2 font-bold text-lg text-[#33333b]">
                             <img
-                                v-if="appearance.logo_url"
-                                :src="appearance.logo_url"
-                                :alt="appearance.brand_name || 'Logo'"
+                                :src="appearance.logo_url || '/assets/images/pdfpilot-logo.svg'"
+                                :alt="appearance.brand_name || 'PDFPilot'"
                                 class="h-7 w-auto max-w-[140px] object-contain"
                             />
-                            <template v-else>
-                                <span class="w-6 h-6 rounded-md bg-[#e5322d] text-white inline-flex items-center justify-center text-xs font-extrabold">P</span>
-                                <span>{{ appearance.brand_name === 'PDFTools' ? 'PDFPilot' : (appearance.brand_name || 'PDFPilot') }}</span>
-                            </template>
                         </div>
                         <p class="text-xs leading-relaxed">
                             {{ footerSettings.description || appearance.footer_text || 'Every tool you need to work with PDFs in one place.' }}

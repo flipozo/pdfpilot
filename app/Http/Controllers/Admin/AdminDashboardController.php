@@ -714,6 +714,148 @@ class AdminDashboardController extends Controller
         ]);
     }
 
+    public function uploadUpdate(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:zip', 'max:102400'],
+        ]);
+
+        if (! class_exists(\ZipArchive::class)) {
+            return response()->json([
+                'message' => 'The PHP zip extension (ZipArchive) is required to apply updates.',
+            ], 422);
+        }
+
+        $zipPath = $request->file('file')->getRealPath();
+        $zip = new \ZipArchive();
+        if ($zip->open($zipPath) !== true) {
+            return response()->json([
+                'message' => 'Could not open the uploaded ZIP archive.',
+            ], 422);
+        }
+
+        $protectedPrefixes = ['.env', 'storage/', 'public/uploads/', 'database/database.sqlite', '.git/'];
+        $basePath = base_path();
+        $filesUpdated = 0;
+
+        // Detect optional single top-level wrapper directory (e.g. pdfpilot-1.1.0/)
+        $topLevelDirs = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = str_replace('\\', '/', $zip->getNameIndex($i));
+            $firstSegment = explode('/', ltrim($name, '/'))[0] ?? '';
+            if ($firstSegment !== '') {
+                $topLevelDirs[$firstSegment] = true;
+            }
+        }
+        $stripPrefix = '';
+        if (count($topLevelDirs) === 1) {
+            $onlyDir = array_key_first($topLevelDirs);
+            if (! in_array($onlyDir, ['app', 'bootstrap', 'config', 'database', 'public', 'resources', 'routes', 'vendor'], true)) {
+                $stripPrefix = $onlyDir.'/';
+            }
+        }
+
+        Artisan::call('down');
+
+        try {
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $rawName = str_replace('\\', '/', $zip->getNameIndex($i));
+                if (str_ends_with($rawName, '/')) {
+                    continue;
+                }
+
+                $relative = ltrim($rawName, '/');
+                if ($stripPrefix !== '' && str_starts_with($relative, $stripPrefix)) {
+                    $relative = substr($relative, strlen($stripPrefix));
+                }
+
+                if ($relative === '' || str_contains($relative, '..')) {
+                    continue;
+                }
+
+                $isProtected = false;
+                foreach ($protectedPrefixes as $prefix) {
+                    if ($relative === rtrim($prefix, '/') || str_starts_with($relative, $prefix)) {
+                        $isProtected = true;
+                        break;
+                    }
+                }
+                if ($isProtected) {
+                    continue;
+                }
+
+                $targetPath = $basePath.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
+                $targetDir = dirname($targetPath);
+                if (! is_dir($targetDir)) {
+                    mkdir($targetDir, 0755, true);
+                }
+
+                $stream = $zip->getStream($zip->getNameIndex($i));
+                if ($stream !== false) {
+                    file_put_contents($targetPath, stream_get_contents($stream));
+                    fclose($stream);
+                    $filesUpdated++;
+                }
+            }
+
+            $zip->close();
+
+            $this->syncMissingEnvKeys();
+
+            Artisan::call('migrate', ['--force' => true]);
+            $migrationOutput = trim(Artisan::output());
+            Artisan::call('optimize:clear');
+
+            AuditLog::record($request->user(), 'system.update_uploaded', [
+                'files_updated' => $filesUpdated,
+            ], $request);
+
+            return response()->json([
+                'ok' => true,
+                'message' => "Update applied ({$filesUpdated} files updated).",
+                'files_updated' => $filesUpdated,
+                'migration_output' => $migrationOutput,
+            ]);
+        } catch (\Throwable $e) {
+            $zip->close();
+
+            return response()->json([
+                'message' => 'Update failed: '.$e->getMessage(),
+            ], 500);
+        } finally {
+            Artisan::call('up');
+        }
+    }
+
+    private function syncMissingEnvKeys(): void
+    {
+        $envPath = base_path('.env');
+        $examplePath = base_path('.env.example');
+        if (! file_exists($envPath) || ! file_exists($examplePath)) {
+            return;
+        }
+
+        $envContent = file_get_contents($envPath) ?: '';
+        $exampleLines = file($examplePath, FILE_IGNORE_NEW_LINES) ?: [];
+        $toAppend = [];
+
+        foreach ($exampleLines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '' || str_starts_with($trimmed, '#') || ! str_contains($trimmed, '=')) {
+                continue;
+            }
+            $key = trim(explode('=', $trimmed, 2)[0]);
+            if ($key !== '' && ! preg_match('/^'.preg_quote($key, '/').'=/m', $envContent)) {
+                $toAppend[] = $trimmed;
+            }
+        }
+
+        if ($toAppend !== []) {
+            $prefix = str_ends_with($envContent, "\n") ? '' : "\n";
+            file_put_contents($envPath, $envContent.$prefix.implode("\n", $toAppend)."\n");
+        }
+    }
+
     public function runSystemTool(Request $request, string $action, ?BackupService $backupService = null): JsonResponse
     {
         $backupService ??= app(BackupService::class);

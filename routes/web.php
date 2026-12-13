@@ -72,6 +72,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/cleanup', [AdminDashboardController::class, 'runCleanup'])->name('cleanup');
         Route::patch('/users/{user}/role', [AdminDashboardController::class, 'updateUserRole'])->name('users.role');
         Route::post('/site-doctor/run', [AdminDashboardController::class, 'runSiteDoctor'])->name('site-doctor.run');
+        Route::post('/system-tools/update-upload', [AdminDashboardController::class, 'uploadUpdate'])->name('system-tools.update-upload');
         Route::post('/system-tools/{action}', [AdminDashboardController::class, 'runSystemTool'])->name('system-tools.run');
         Route::get('/backups/{file}/download', [AdminDashboardController::class, 'downloadBackup'])
             ->where('file', '[A-Za-z0-9._-]+\.zip')

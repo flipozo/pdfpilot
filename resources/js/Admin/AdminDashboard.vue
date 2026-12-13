@@ -54,7 +54,8 @@ const props = defineProps({
 });
 
 const adminConfig = computed(() => ({
-    appName: 'PDFTools Admin',
+    appName: props.settings?.appearance?.brand_name || 'PDFPilot',
+    logoUrl: props.settings?.appearance?.logo_url || '/assets/images/pdfpilot-logo.svg',
     homeHref: '/',
     storageKey: 'pdftools-admin',
     navigation: [
