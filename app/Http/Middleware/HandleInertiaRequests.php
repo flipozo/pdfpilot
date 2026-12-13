@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use App\Models\Setting;
 use App\Services\PlanResolver;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\App;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -36,20 +35,6 @@ class HandleInertiaRequests extends Middleware
             ))
             : [];
 
-        $languages = array_values(array_filter(
-            (array) Setting::getValue('languages', $defaults['languages']),
-            fn ($lang): bool => is_array($lang) && ! empty($lang['enabled']),
-        ));
-        $locale = App::getLocale();
-        $activeLang = collect($languages)->firstWhere('code', $locale) ?? ($languages[0] ?? ['code' => 'en', 'rtl' => false]);
-        $enPath = lang_path('en.json');
-        $localePath = lang_path("{$locale}.json");
-        $enStrings = is_file($enPath) ? (array) json_decode((string) file_get_contents($enPath), true) : [];
-        $localeStrings = ($locale !== 'en' && is_file($localePath))
-            ? (array) json_decode((string) file_get_contents($localePath), true)
-            : [];
-        $translations = array_merge($enStrings, $localeStrings);
-
         return [
             ...parent::share($request),
             'auth' => [
@@ -73,12 +58,6 @@ class HandleInertiaRequests extends Middleware
                 'ads' => [
                     'enabled' => ! empty($adSettings['enabled']) && ! $hideAds,
                     'slots' => $adSlots,
-                ],
-                'localization' => [
-                    'locale' => $locale,
-                    'rtl' => ! empty($activeLang['rtl']),
-                    'languages' => $languages,
-                    'translations' => $translations,
                 ],
             ],
             'flash' => [

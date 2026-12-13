@@ -247,14 +247,6 @@ const paymentGatewayMeta = {
         webhookPath: '/stripe/webhook',
         webhookEvents: ['checkout.session.completed', 'invoice.paid', 'invoice.payment_failed', 'customer.subscription.updated', 'customer.subscription.deleted'],
     },
-    manual: {
-        id: 'manual',
-        label: 'Offline / Manual Payments',
-        description: 'Accept offline, bank transfer, or manually verified payments from customers.',
-        docsUrl: null,
-        webhookPath: null,
-        webhookEvents: [],
-    },
     paypal: {
         id: 'paypal',
         label: 'PayPal',
@@ -277,7 +269,7 @@ const sortableGateways = computed({
     get: () => {
         const order = Array.isArray(props.form.payment_settings?.gateway_order) && props.form.payment_settings.gateway_order.length
             ? props.form.payment_settings.gateway_order
-            : ['stripe', 'manual', 'paypal', 'razorpay'];
+            : ['stripe', 'paypal', 'razorpay'];
         const known = Object.keys(paymentGatewayMeta);
         const normalized = [...order.filter((id) => known.includes(id)), ...known.filter((id) => !order.includes(id))];
         return normalized.map((id) => paymentGatewayMeta[id]);
@@ -294,17 +286,12 @@ const currentGatewayMeta = computed(() => (managingGatewayId.value ? paymentGate
 
 const isGatewayEnabled = (id) => {
     if (id === 'stripe') return Boolean(props.form.payment_settings?.stripe_enabled);
-    if (id === 'manual') return Boolean(props.form.payment_settings?.manual_payments_enabled);
     return Boolean(props.form.payment_settings?.gateways?.[id]?.enabled);
 };
 
 const setGatewayEnabled = (id, value) => {
     if (id === 'stripe') {
         props.form.payment_settings.stripe_enabled = value;
-        return;
-    }
-    if (id === 'manual') {
-        props.form.payment_settings.manual_payments_enabled = value;
         return;
     }
     if (!props.form.payment_settings.gateways) props.form.payment_settings.gateways = {};
@@ -341,11 +328,13 @@ const sendingTestEmail = ref(false);
 const testEmailTo = ref(props.adminUser?.email || '');
 const logoFileInput = ref(null);
 const uploadingLogo = ref(false);
+const faviconFileInput = ref(null);
+const uploadingFavicon = ref(false);
 
-const handleLogoUpload = async (event) => {
+const uploadAppearanceMedia = async (event, field, loadingRef, label) => {
     const file = event.target?.files?.[0];
     if (!file) return;
-    uploadingLogo.value = true;
+    loadingRef.value = true;
     try {
         const body = new FormData();
         body.append('file', file);
@@ -362,15 +351,18 @@ const handleLogoUpload = async (event) => {
         if (!response.ok) {
             throw new Error(data.message || `Upload failed (${response.status})`);
         }
-        props.form.appearance.logo_url = data.media.url;
-        toast.success('Logo uploaded', 'Click Save Settings to apply.');
+        props.form.appearance[field] = data.media.url;
+        toast.success(`${label} uploaded`, 'Click Save Settings to apply.');
     } catch (err) {
         toast.error('Upload failed', err.message);
     } finally {
-        uploadingLogo.value = false;
+        loadingRef.value = false;
         if (event.target) event.target.value = '';
     }
 };
+
+const handleLogoUpload = (event) => uploadAppearanceMedia(event, 'logo_url', uploadingLogo, 'Logo');
+const handleFaviconUpload = (event) => uploadAppearanceMedia(event, 'favicon_url', uploadingFavicon, 'Favicon');
 const plansList = ref((props.sales?.plans || []).map((p) => ({ ...p })));
 const regionalPricesList = ref((props.sales?.regionalPrices || []).map((r) => ({ ...r })));
 const newRegionalPrice = reactive({ plan_id: '', country_code: 'IN', currency: 'INR', price_monthly_cents: 49900, price_yearly_cents: 499000 });
@@ -808,46 +800,91 @@ const sendTestEmail = async () => {
                         </div>
                     </div>
 
-                    <div class="grid gap-3 px-6 py-5 md:grid-cols-12 md:gap-8 items-center">
+                    <div class="grid gap-3 px-6 py-5 md:grid-cols-12 md:gap-8 items-start">
                         <div class="md:col-span-4 space-y-1">
-                            <p class="text-sm font-medium text-foreground">Site Logo</p>
-                            <p class="text-xs text-muted-foreground leading-relaxed">Upload your brand's logo. Recommended width: 512 pixels minimum.</p>
+                            <p class="text-sm font-medium text-foreground">Site Logo &amp; Favicon</p>
+                            <p class="text-xs text-muted-foreground leading-relaxed">Upload your brand's logo (512px+ recommended) and browser favicon.</p>
                         </div>
-                        <div class="md:col-span-8 flex items-center gap-3">
-                            <input
-                                ref="logoFileInput"
-                                type="file"
-                                accept="image/*"
-                                class="hidden"
-                                @change="handleLogoUpload"
-                            />
-                            <template v-if="form.appearance.logo_url">
-                                <button
-                                    type="button"
-                                    class="h-10 w-10 rounded-md border border-border bg-white p-1 flex items-center justify-center overflow-hidden hover:border-primary/60 transition-colors shrink-0"
-                                    title="Change logo"
-                                    @click="logoFileInput?.click()"
-                                >
-                                    <img :src="form.appearance.logo_url" alt="Site logo" class="max-h-full max-w-full object-contain" />
-                                </button>
-                                <button
-                                    type="button"
-                                    class="text-sm font-medium text-destructive hover:underline"
-                                    @click="form.appearance.logo_url = ''"
-                                >
-                                    Remove
-                                </button>
-                            </template>
-                            <Button
-                                v-else
-                                type="button"
-                                variant="dashed"
-                                :loading="uploadingLogo"
-                                @click="logoFileInput?.click()"
-                            >
-                                <Upload class="w-4 h-4 mr-1.5" />
-                                {{ uploadingLogo ? 'Uploading...' : 'Add Media' }}
-                            </Button>
+                        <div class="md:col-span-8 grid sm:grid-cols-2 gap-4">
+                            <div class="space-y-2">
+                                <p class="text-xs font-medium text-muted-foreground">Site Logo</p>
+                                <div class="flex items-center gap-3">
+                                    <input
+                                        ref="logoFileInput"
+                                        type="file"
+                                        accept="image/*"
+                                        class="hidden"
+                                        @change="handleLogoUpload"
+                                    />
+                                    <template v-if="form.appearance.logo_url">
+                                        <button
+                                            type="button"
+                                            class="h-10 w-10 rounded-md border border-border bg-white p-1 flex items-center justify-center overflow-hidden hover:border-primary/60 transition-colors shrink-0"
+                                            title="Change logo"
+                                            @click="logoFileInput?.click()"
+                                        >
+                                            <img :src="form.appearance.logo_url" alt="Site logo" class="max-h-full max-w-full object-contain" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="text-sm font-medium text-destructive hover:underline"
+                                            @click="form.appearance.logo_url = ''"
+                                        >
+                                            Remove
+                                        </button>
+                                    </template>
+                                    <Button
+                                        v-else
+                                        type="button"
+                                        variant="dashed"
+                                        :loading="uploadingLogo"
+                                        @click="logoFileInput?.click()"
+                                    >
+                                        <Upload class="w-4 h-4 mr-1.5" />
+                                        {{ uploadingLogo ? 'Uploading...' : 'Add Media' }}
+                                    </Button>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2">
+                                <p class="text-xs font-medium text-muted-foreground">Favicon</p>
+                                <div class="flex items-center gap-3">
+                                    <input
+                                        ref="faviconFileInput"
+                                        type="file"
+                                        accept="image/png,image/x-icon,image/svg+xml,image/*"
+                                        class="hidden"
+                                        @change="handleFaviconUpload"
+                                    />
+                                    <template v-if="form.appearance.favicon_url">
+                                        <button
+                                            type="button"
+                                            class="h-10 w-10 rounded-md border border-border bg-white p-1 flex items-center justify-center overflow-hidden hover:border-primary/60 transition-colors shrink-0"
+                                            title="Change favicon"
+                                            @click="faviconFileInput?.click()"
+                                        >
+                                            <img :src="form.appearance.favicon_url" alt="Site favicon" class="max-h-full max-w-full object-contain" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="text-sm font-medium text-destructive hover:underline"
+                                            @click="form.appearance.favicon_url = ''"
+                                        >
+                                            Remove
+                                        </button>
+                                    </template>
+                                    <Button
+                                        v-else
+                                        type="button"
+                                        variant="dashed"
+                                        :loading="uploadingFavicon"
+                                        @click="faviconFileInput?.click()"
+                                    >
+                                        <Upload class="w-4 h-4 mr-1.5" />
+                                        {{ uploadingFavicon ? 'Uploading...' : 'Add Media' }}
+                                    </Button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -1345,7 +1382,7 @@ const sendTestEmail = async () => {
                 </Card>
 
                 <div class="flex justify-end">
-                    <Button type="button" :loading="saving" @click="emit('save')">
+                    <Button type="button" shortcut="⌘S" :loading="saving" @click="emit('save')">
                         {{ saving ? 'Updating...' : 'Update' }}
                     </Button>
                 </div>
@@ -1495,34 +1532,56 @@ const sendTestEmail = async () => {
         <!-- Settings: Payment -->
         <div v-if="activeTab === 'settings-payment'" class="space-y-6">
             <template v-if="!managingGatewayId">
-                <SortableList v-model="sortableGateways">
-                    <template #item="{ item }">
-                        <div class="flex flex-1 items-center justify-between gap-4 min-w-0">
-                            <div class="min-w-0 space-y-1">
-                                <div class="flex items-center gap-2.5">
-                                    <span v-if="item.id === 'stripe'" class="text-sm font-bold tracking-tight text-indigo-600">stripe</span>
-                                    <span v-else-if="item.id === 'paypal'" class="text-sm font-bold tracking-tight text-blue-700">PayPal</span>
-                                    <span v-else-if="item.id === 'razorpay'" class="text-sm font-bold tracking-tight text-sky-700">Razorpay</span>
-                                    <span v-else class="text-sm font-semibold text-foreground">{{ item.label }}</span>
-                                    <StatusBadge
-                                        :status="isGatewayEnabled(item.id) ? 'success' : 'neutral'"
-                                        :label="isGatewayEnabled(item.id) ? 'Active' : 'Disabled'"
-                                    />
+                <Card>
+                    <CardContent class="p-0">
+                        <SortableList
+                            v-model="sortableGateways"
+                            class="[&_ul]:space-y-0 [&_ul]:divide-y [&_ul]:divide-border [&_li]:rounded-none [&_li]:border-0 [&_li]:bg-transparent [&_li]:px-6 [&_li]:py-4"
+                        >
+                            <template #item="{ item }">
+                                <div class="flex flex-1 items-center justify-between gap-4 min-w-0">
+                                    <div class="min-w-0 space-y-1">
+                                        <div class="flex items-center gap-2.5">
+                                            <img
+                                                v-if="item.id === 'stripe'"
+                                                :src="'/assets/images/payment-methods/stripe.svg'"
+                                                alt="Stripe"
+                                                class="h-5 w-auto object-contain"
+                                            />
+                                            <img
+                                                v-else-if="item.id === 'paypal'"
+                                                :src="'/assets/images/payment-methods/paypal-icon.svg'"
+                                                alt="PayPal"
+                                                class="h-5 w-auto object-contain"
+                                            />
+                                            <img
+                                                v-else-if="item.id === 'razorpay'"
+                                                :src="'/assets/images/payment-methods/razorpay-icon.svg'"
+                                                alt="Razorpay"
+                                                class="h-5 w-auto object-contain"
+                                            />
+                                            <span v-else class="text-sm font-semibold text-foreground">{{ item.label }}</span>
+                                            <StatusBadge
+                                                :status="isGatewayEnabled(item.id) ? 'success' : 'neutral'"
+                                                :label="isGatewayEnabled(item.id) ? 'Active' : 'Disabled'"
+                                            />
+                                        </div>
+                                        <p class="text-xs text-muted-foreground line-clamp-2">{{ item.description }}</p>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        class="shrink-0"
+                                        @click.stop="openManageGateway(item.id)"
+                                    >
+                                        Manage
+                                    </Button>
                                 </div>
-                                <p class="text-xs text-muted-foreground line-clamp-2">{{ item.description }}</p>
-                            </div>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                class="shrink-0"
-                                @click.stop="openManageGateway(item.id)"
-                            >
-                                Manage
-                            </Button>
-                        </div>
-                    </template>
-                </SortableList>
+                            </template>
+                        </SortableList>
+                    </CardContent>
+                </Card>
             </template>
 
             <template v-else-if="currentGatewayMeta">
@@ -1563,18 +1622,7 @@ const sendTestEmail = async () => {
                             </a>
                         </div>
 
-                        <div v-if="currentGatewayMeta.id === 'manual'" class="p-6 space-y-4">
-                            <FormField label="Offline / Manual Payment Instructions" for-id="manual_instructions" help="Displayed to customers when manual payment is selected.">
-                                <Textarea
-                                    id="manual_instructions"
-                                    v-model="form.payment_settings.manual_instructions"
-                                    rows="4"
-                                    placeholder="Bank transfer details, UPI ID, or payment verification instructions..."
-                                />
-                            </FormField>
-                        </div>
-
-                        <div v-else class="p-6 space-y-5">
+                        <div class="p-6 space-y-5">
                             <p class="text-xs font-medium" :class="gatewayModeTab === 'live' ? 'text-emerald-600' : 'text-amber-600'">
                                 Your site is in {{ gatewayModeTab === 'live' ? 'Live' : 'Test' }} mode
                             </p>
@@ -1953,6 +2001,208 @@ const sendTestEmail = async () => {
                                         {{ siteOrigin }}/auth/github/callback
                                     </div>
                                     <Button type="button" variant="outline" size="sm" @click="copyText(`${siteOrigin}/auth/github/callback`, 'Redirect URL copied')">
+                                        Copy
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </CardContent>
+            </Card>
+
+            <!-- Facebook -->
+            <Card>
+                <CardContent class="p-0 divide-y divide-border">
+                    <div class="flex items-center justify-between gap-4 px-6 py-5">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-[#1877F2]">
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                                </svg>
+                            </div>
+                            <div class="min-w-0 space-y-0.5">
+                                <div class="flex items-center gap-2">
+                                    <p class="text-sm font-medium text-foreground">Facebook</p>
+                                    <StatusBadge
+                                        v-if="!form.facebook_client_id && !settings.facebook_secret_set"
+                                        status="warning"
+                                        label="Not set yet"
+                                    />
+                                </div>
+                                <p class="text-xs text-muted-foreground">Needs an app from the Meta developer dashboard.</p>
+                            </div>
+                        </div>
+                        <Switch v-model="form.signin_settings.facebook_enabled" />
+                    </div>
+
+                    <template v-if="form.signin_settings.facebook_enabled">
+                        <div class="grid gap-3 px-6 py-5 md:grid-cols-12 md:gap-8 items-center">
+                            <div class="md:col-span-5 space-y-1">
+                                <p class="text-sm font-medium text-foreground">Where to keep the ID and secret</p>
+                                <p class="text-xs text-muted-foreground leading-relaxed">In .env the secret stays out of the database and out of any database backup.</p>
+                            </div>
+                            <div class="md:col-span-7 flex justify-start md:justify-end">
+                                <div class="inline-flex rounded-lg border border-border bg-card p-0.5">
+                                    <button
+                                        type="button"
+                                        class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer"
+                                        :class="form.signin_settings.facebook_storage === 'database' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'"
+                                        @click="form.signin_settings.facebook_storage = 'database'"
+                                    >
+                                        Database
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer"
+                                        :class="form.signin_settings.facebook_storage !== 'database' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'"
+                                        @click="form.signin_settings.facebook_storage = 'env'"
+                                    >
+                                        .env
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-if="form.signin_settings.facebook_storage !== 'database'" class="grid gap-3 px-6 py-5 md:grid-cols-12 md:gap-8 items-start">
+                            <div class="md:col-span-5 space-y-1">
+                                <p class="text-sm font-medium text-foreground">Add to .env</p>
+                                <p class="text-xs text-muted-foreground leading-relaxed">Replace the stars with the values from your app.</p>
+                            </div>
+                            <div class="md:col-span-7">
+                                <div class="rounded-lg border border-border bg-muted/50 px-4 py-3 text-xs text-foreground space-y-1 select-all">
+                                    <div>FACEBOOK_CLIENT_ID={{ form.facebook_client_id || '******' }}</div>
+                                    <div>FACEBOOK_CLIENT_SECRET={{ settings.facebook_secret_set ? '••••••••' : '******' }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-else class="grid gap-3 px-6 py-5 md:grid-cols-12 md:gap-8 items-start">
+                            <div class="md:col-span-5 space-y-1">
+                                <p class="text-sm font-medium text-foreground">Client Credentials</p>
+                                <p class="text-xs text-muted-foreground leading-relaxed">Saved directly to .env when you click Save Settings.</p>
+                            </div>
+                            <div class="md:col-span-7 space-y-3">
+                                <FormField label="Facebook App ID" for-id="signin_facebook_client_id">
+                                    <Input id="signin_facebook_client_id" v-model="form.facebook_client_id" />
+                                </FormField>
+                                <FormField label="Facebook App Secret" for-id="signin_facebook_client_secret" :help="settings.facebook_secret_set ? 'Configured (leave blank to keep)' : 'Not configured'">
+                                    <Input id="signin_facebook_client_secret" v-model="form.facebook_client_secret" type="password" placeholder="••••••••" />
+                                </FormField>
+                            </div>
+                        </div>
+
+                        <div class="grid gap-3 px-6 py-5 md:grid-cols-12 md:gap-8 items-start">
+                            <div class="md:col-span-5 space-y-1">
+                                <p class="text-sm font-medium text-foreground">Redirect URL</p>
+                                <p class="text-xs text-muted-foreground leading-relaxed">Paste this into the app you created, where it asks for a redirect URL. It has to match exactly or sign-in fails.</p>
+                            </div>
+                            <div class="md:col-span-7 space-y-1.5">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex-1 truncate rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-foreground select-all">
+                                        {{ siteOrigin }}/auth/facebook/callback
+                                    </div>
+                                    <Button type="button" variant="outline" size="sm" @click="copyText(`${siteOrigin}/auth/facebook/callback`, 'Redirect URL copied')">
+                                        Copy
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </CardContent>
+            </Card>
+
+            <!-- Apple ID -->
+            <Card>
+                <CardContent class="p-0 divide-y divide-border">
+                    <div class="flex items-center justify-between gap-4 px-6 py-5">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground">
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+                                </svg>
+                            </div>
+                            <div class="min-w-0 space-y-0.5">
+                                <div class="flex items-center gap-2">
+                                    <p class="text-sm font-medium text-foreground">Apple ID</p>
+                                    <StatusBadge
+                                        v-if="!form.apple_client_id && !settings.apple_secret_set"
+                                        status="warning"
+                                        label="Not set yet"
+                                    />
+                                </div>
+                                <p class="text-xs text-muted-foreground">Needs a Services ID and key created in Apple Developer.</p>
+                            </div>
+                        </div>
+                        <Switch v-model="form.signin_settings.apple_enabled" />
+                    </div>
+
+                    <template v-if="form.signin_settings.apple_enabled">
+                        <div class="grid gap-3 px-6 py-5 md:grid-cols-12 md:gap-8 items-center">
+                            <div class="md:col-span-5 space-y-1">
+                                <p class="text-sm font-medium text-foreground">Where to keep the ID and secret</p>
+                                <p class="text-xs text-muted-foreground leading-relaxed">In .env the secret stays out of the database and out of any database backup.</p>
+                            </div>
+                            <div class="md:col-span-7 flex justify-start md:justify-end">
+                                <div class="inline-flex rounded-lg border border-border bg-card p-0.5">
+                                    <button
+                                        type="button"
+                                        class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer"
+                                        :class="form.signin_settings.apple_storage === 'database' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'"
+                                        @click="form.signin_settings.apple_storage = 'database'"
+                                    >
+                                        Database
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer"
+                                        :class="form.signin_settings.apple_storage !== 'database' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'"
+                                        @click="form.signin_settings.apple_storage = 'env'"
+                                    >
+                                        .env
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-if="form.signin_settings.apple_storage !== 'database'" class="grid gap-3 px-6 py-5 md:grid-cols-12 md:gap-8 items-start">
+                            <div class="md:col-span-5 space-y-1">
+                                <p class="text-sm font-medium text-foreground">Add to .env</p>
+                                <p class="text-xs text-muted-foreground leading-relaxed">Replace the stars with the values from your app.</p>
+                            </div>
+                            <div class="md:col-span-7">
+                                <div class="rounded-lg border border-border bg-muted/50 px-4 py-3 text-xs text-foreground space-y-1 select-all">
+                                    <div>APPLE_CLIENT_ID={{ form.apple_client_id || '******' }}</div>
+                                    <div>APPLE_CLIENT_SECRET={{ settings.apple_secret_set ? '••••••••' : '******' }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-else class="grid gap-3 px-6 py-5 md:grid-cols-12 md:gap-8 items-start">
+                            <div class="md:col-span-5 space-y-1">
+                                <p class="text-sm font-medium text-foreground">Client Credentials</p>
+                                <p class="text-xs text-muted-foreground leading-relaxed">Saved directly to .env when you click Save Settings.</p>
+                            </div>
+                            <div class="md:col-span-7 space-y-3">
+                                <FormField label="Apple Services ID (Client ID)" for-id="signin_apple_client_id">
+                                    <Input id="signin_apple_client_id" v-model="form.apple_client_id" />
+                                </FormField>
+                                <FormField label="Apple Client Secret (JWT)" for-id="signin_apple_client_secret" :help="settings.apple_secret_set ? 'Configured (leave blank to keep)' : 'Not configured'">
+                                    <Input id="signin_apple_client_secret" v-model="form.apple_client_secret" type="password" placeholder="••••••••" />
+                                </FormField>
+                            </div>
+                        </div>
+
+                        <div class="grid gap-3 px-6 py-5 md:grid-cols-12 md:gap-8 items-start">
+                            <div class="md:col-span-5 space-y-1">
+                                <p class="text-sm font-medium text-foreground">Redirect URL</p>
+                                <p class="text-xs text-muted-foreground leading-relaxed">Paste this into the app you created, where it asks for a redirect URL. It has to match exactly or sign-in fails.</p>
+                            </div>
+                            <div class="md:col-span-7 space-y-1.5">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex-1 truncate rounded-md border border-border bg-muted/50 px-3 py-2 text-xs text-foreground select-all">
+                                        {{ siteOrigin }}/auth/apple/callback
+                                    </div>
+                                    <Button type="button" variant="outline" size="sm" @click="copyText(`${siteOrigin}/auth/apple/callback`, 'Redirect URL copied')">
                                         Copy
                                     </Button>
                                 </div>

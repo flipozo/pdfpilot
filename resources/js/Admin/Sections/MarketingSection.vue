@@ -18,7 +18,7 @@ import {
     Switch,
     Textarea,
 } from '@flipozo/admin-ui';
-import { Save, Plus, Trash2 } from '@lucide/vue';
+import { ChevronRight, FileText, Globe, Link2, Network, PanelLeft, Plus, Save, Settings, Trash2 } from '@lucide/vue';
 
 const props = defineProps({
     activeTab: { type: String, required: true },
@@ -26,11 +26,15 @@ const props = defineProps({
     saving: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['save']);
+const emit = defineEmits(['save', 'select-tab']);
 
-const selectedLangCode = ref(props.form.languages[0]?.code || 'en');
-const newTransKey = ref('');
-const newTransVal = ref('');
+const seoGeneralOpen = ref(true);
+
+const seoGeneralChildren = [
+    { id: 'seo-settings', label: 'General', icon: Settings },
+    { id: 'seo-robots', label: 'Robots.txt', icon: FileText },
+    { id: 'seo-webmaster', label: 'Webmaster Tools', icon: Globe },
+];
 
 const addAdSlot = () => {
     props.form.ad_slots.push({
@@ -46,54 +50,12 @@ const removeAdSlot = (idx) => {
     props.form.ad_slots.splice(idx, 1);
 };
 
-const addSeoPage = () => {
-    props.form.seo_pages.push({ path: '/new-page', title: '', description: '', noindex: false });
-};
-
-const removeSeoPage = (idx) => {
-    props.form.seo_pages.splice(idx, 1);
-};
-
 const addSeoRedirect = () => {
     props.form.seo_redirects.push({ from_path: '/old-path', to_url: '/', status_code: 301, enabled: true });
 };
 
 const removeSeoRedirect = (idx) => {
     props.form.seo_redirects.splice(idx, 1);
-};
-
-const addLanguage = () => {
-    const code = `lang${props.form.languages.length + 1}`;
-    props.form.languages.push({ code, name: 'New Language', native_name: 'New Language', rtl: false, enabled: true, is_default: false });
-    if (!props.form.translations[code]) {
-        props.form.translations[code] = { ...(props.form.translations.en || {}) };
-    }
-};
-
-const setDefaultLanguage = (idx) => {
-    props.form.languages.forEach((l, i) => {
-        l.is_default = i === idx;
-        if (i === idx) l.enabled = true;
-    });
-};
-
-const removeLanguage = (idx) => {
-    if (props.form.languages.length <= 1) return;
-    const removed = props.form.languages.splice(idx, 1)[0];
-    if (removed?.is_default && props.form.languages[0]) {
-        props.form.languages[0].is_default = true;
-    }
-};
-
-const addTranslationKey = () => {
-    const k = newTransKey.value.trim();
-    if (!k) return;
-    if (!props.form.translations[selectedLangCode.value]) {
-        props.form.translations[selectedLangCode.value] = {};
-    }
-    props.form.translations[selectedLangCode.value][k] = newTransVal.value;
-    newTransKey.value = '';
-    newTransVal.value = '';
 };
 </script>
 
@@ -185,9 +147,64 @@ const addTranslationKey = () => {
         </FormSection>
     </div>
 
-    <!-- SEO: SEO settings -->
+    <!-- SEO: Sub-sidebar layout -->
+    <div v-if="['seo-settings', 'seo-robots', 'seo-webmaster'].includes(activeTab)" class="flex h-full w-full overflow-hidden">
+        <aside
+            aria-label="SEO sections"
+            class="hidden h-full w-[260px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground select-none md:flex"
+        >
+            <div class="shrink-0 border-b border-sidebar-border/70 px-4 py-3">
+                <div class="flex h-7 items-center gap-2.5 px-1.5 text-foreground">
+                    <PanelLeft class="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <h2 class="text-base font-medium">SEO</h2>
+                </div>
+            </div>
+            <nav class="flex-1 space-y-1.5 overflow-y-auto p-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cfd4dc] [&::-webkit-scrollbar-button]:hidden">
+                <div>
+                    <button
+                        type="button"
+                        :aria-expanded="seoGeneralOpen"
+                        class="group flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors bg-sidebar-accent font-semibold text-foreground"
+                        @click="seoGeneralOpen = !seoGeneralOpen"
+                    >
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <Settings class="h-4 w-4 shrink-0 text-foreground" aria-hidden="true" />
+                            <span class="truncate leading-tight">General Settings</span>
+                        </div>
+                        <ChevronRight
+                            class="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200"
+                            :class="{ 'rotate-90': seoGeneralOpen }"
+                            aria-hidden="true"
+                        />
+                    </button>
+                    <div v-if="seoGeneralOpen" class="mt-1.5 ml-4 border-l border-sidebar-border pl-3">
+                        <ul class="space-y-1">
+                            <li v-for="child in seoGeneralChildren" :key="child.id" class="relative">
+                                <span
+                                    v-if="activeTab === child.id"
+                                    class="absolute -left-[13px] top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-full bg-sidebar-primary"
+                                    aria-hidden="true"
+                                />
+                                <button
+                                    type="button"
+                                    :aria-current="activeTab === child.id ? 'page' : undefined"
+                                    class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium transition-colors"
+                                    :class="activeTab === child.id ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
+                                    @click="emit('select-tab', child.id)"
+                                >
+                                    <span class="truncate leading-tight">{{ child.label }}</span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </nav>
+        </aside>
+
+        <div class="flex-1 overflow-y-auto p-6">
+    <!-- SEO: General Settings -->
     <div v-if="activeTab === 'seo-settings'" class="space-y-6">
-        <PageHeader title="SEO Settings">
+        <PageHeader title="General Settings">
             <template #actions>
                 <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save SEO Settings' }}
@@ -205,59 +222,150 @@ const addTranslationKey = () => {
             <FormField label="Default OpenGraph Image URL" for-id="seo_og_image">
                 <Input id="seo_og_image" v-model="form.seo_settings.default_og_image" placeholder="https://..." />
             </FormField>
-            <div class="flex items-center justify-between py-2">
-                <div>
-                    <p class="text-sm font-medium">Enable XML Sitemap</p>
-                    <p class="text-xs text-muted-foreground">Serve dynamic sitemap at /sitemap.xml.</p>
-                </div>
-                <Switch v-model="form.seo_settings.sitemap_enabled" />
-            </div>
-            <FormField label="robots.txt Content" for-id="seo_robots_txt" help="Served live at /robots.txt">
-                <Textarea id="seo_robots_txt" v-model="form.seo_settings.robots_txt" rows="4" class="text-xs" />
-            </FormField>
         </FormSection>
     </div>
 
-    <!-- SEO: Page Titles And Descriptions -->
-    <div v-if="activeTab === 'seo-pages'" class="space-y-6">
-        <PageHeader title="Page Titles & Descriptions">
+    <!-- SEO: Robots.txt -->
+    <div v-if="activeTab === 'seo-robots'" class="space-y-6">
+        <PageHeader title="Robots.txt">
             <template #actions>
-                <Button variant="outline" @click="addSeoPage">
-                    <Plus class="w-4 h-4 mr-1.5" />
-                    Add Page Rule
+                <Button as="a" href="/robots.txt" target="_blank" variant="outline">
+                    View robots.txt
                 </Button>
                 <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
-                    {{ saving ? 'Saving...' : 'Save Pages' }}
+                    {{ saving ? 'Saving...' : 'Save Robots.txt' }}
                 </Button>
             </template>
         </PageHeader>
 
-        <div class="space-y-4">
-            <Card v-for="(pageRule, idx) in form.seo_pages" :key="idx">
-                <CardContent class="pt-6 space-y-3">
-                    <div class="flex items-center justify-between gap-3">
-                        <FormField label="Path" class="flex-1">
-                            <Input v-model="pageRule.path" placeholder="/tools/merge-pdf" />
-                        </FormField>
-                        <div class="flex items-center gap-3 pt-5">
-                            <label class="inline-flex items-center gap-2 text-xs">
-                                <Switch v-model="pageRule.noindex" />
-                                <span>noindex</span>
-                            </label>
-                            <Button variant="ghost" size="sm" @click="removeSeoPage(idx)">
-                                <Trash2 class="w-4 h-4 text-destructive" />
-                            </Button>
-                        </div>
-                    </div>
-                    <FormField label="Meta Title">
-                        <Input v-model="pageRule.title" />
-                    </FormField>
-                    <FormField label="Meta Description">
-                        <Textarea v-model="pageRule.description" rows="2" />
-                    </FormField>
-                </CardContent>
-            </Card>
+        <FormSection title="Robots.txt Directives" description="Control how search engine crawlers access your site. Served live at /robots.txt.">
+            <FormField label="robots.txt Content" for-id="seo_robots_txt" help="Served live at /robots.txt">
+                <Textarea id="seo_robots_txt" v-model="form.seo_settings.robots_txt" rows="8" class="text-xs" />
+            </FormField>
+        </FormSection>
+    </div>
+
+    <!-- SEO: Webmaster Tools -->
+    <div v-if="activeTab === 'seo-webmaster'" class="space-y-6">
+        <PageHeader title="Webmaster Tools">
+            <template #actions>
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
+                    {{ saving ? 'Saving...' : 'Save Webmaster Tools' }}
+                </Button>
+            </template>
+        </PageHeader>
+
+        <FormSection title="Search Engine Verification" description="Paste the verification meta tag content value from each webmaster console.">
+            <FormField label="Google Search Console" for-id="seo_google_verification" help="Renders <meta name=&quot;google-site-verification&quot; content=&quot;...&quot;>">
+                <Input id="seo_google_verification" v-model="form.seo_settings.google_verification" placeholder="e.g. abc123..." />
+            </FormField>
+            <FormField label="Bing Webmaster Tools" for-id="seo_bing_verification" help="Renders <meta name=&quot;msvalidate.01&quot; content=&quot;...&quot;>">
+                <Input id="seo_bing_verification" v-model="form.seo_settings.bing_verification" placeholder="e.g. 123456..." />
+            </FormField>
+            <FormField label="Yandex Webmaster" for-id="seo_yandex_verification" help="Renders <meta name=&quot;yandex-verification&quot; content=&quot;...&quot;>">
+                <Input id="seo_yandex_verification" v-model="form.seo_settings.yandex_verification" placeholder="e.g. 123456..." />
+            </FormField>
+            <FormField label="Pinterest Site Verification" for-id="seo_pinterest_verification" help="Renders <meta name=&quot;p:domain_verify&quot; content=&quot;...&quot;>">
+                <Input id="seo_pinterest_verification" v-model="form.seo_settings.pinterest_verification" placeholder="e.g. 123456..." />
+            </FormField>
+        </FormSection>
+    </div>
         </div>
+    </div>
+
+    <!-- SEO: Sitemap Settings -->
+    <div v-if="activeTab === 'seo-sitemap'" class="space-y-6">
+        <PageHeader title="Sitemap Settings">
+            <template #actions>
+                <Button as="a" href="/sitemap.xml" target="_blank" variant="outline">
+                    View XML
+                </Button>
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
+                    {{ saving ? 'Saving...' : 'Save Sitemap' }}
+                </Button>
+            </template>
+        </PageHeader>
+
+        <Card>
+            <CardContent class="pt-6 space-y-4">
+                <div class="flex items-center justify-between py-2">
+                    <div>
+                        <p class="text-sm font-medium">Enable XML Sitemap</p>
+                        <p class="text-xs text-muted-foreground">Serve dynamic XML sitemap at /sitemap.xml.</p>
+                    </div>
+                    <Switch v-model="form.seo_settings.sitemap_enabled" />
+                </div>
+            </CardContent>
+        </Card>
+
+        <FormSection title="Content Sources &amp; SEO Defaults" description="Choose which content types are included and set default sitemap metadata.">
+            <div class="flex items-center justify-between py-2">
+                <div>
+                    <p class="text-sm font-medium">Include Enabled Tools</p>
+                    <p class="text-xs text-muted-foreground">Automatically include all active PDF &amp; image tool pages (priority 0.9).</p>
+                </div>
+                <Switch v-model="form.seo_settings.sitemap_include_tools" />
+            </div>
+            <div class="flex items-center justify-between py-2">
+                <div>
+                    <p class="text-sm font-medium">Include Published Blog Posts</p>
+                    <p class="text-xs text-muted-foreground">Include published blog posts with lastmod timestamps.</p>
+                </div>
+                <Switch v-model="form.seo_settings.sitemap_include_blog" />
+            </div>
+            <div class="flex items-center justify-between py-2">
+                <div>
+                    <p class="text-sm font-medium">Include Published Custom Pages</p>
+                    <p class="text-xs text-muted-foreground">Include published CMS pages (/p/*) with lastmod timestamps.</p>
+                </div>
+                <Switch v-model="form.seo_settings.sitemap_include_pages" />
+            </div>
+            <div class="grid sm:grid-cols-2 gap-3 pt-2">
+                <FormField label="Default Priority" for-id="sitemap_priority">
+                    <Select v-model="form.seo_settings.sitemap_default_priority">
+                        <SelectTrigger id="sitemap_priority">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="1.0">1.0 (Highest)</SelectItem>
+                            <SelectItem value="0.9">0.9</SelectItem>
+                            <SelectItem value="0.8">0.8 (Recommended)</SelectItem>
+                            <SelectItem value="0.7">0.7</SelectItem>
+                            <SelectItem value="0.5">0.5</SelectItem>
+                            <SelectItem value="0.3">0.3</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </FormField>
+                <FormField label="Default Change Frequency" for-id="sitemap_changefreq">
+                    <Select v-model="form.seo_settings.sitemap_default_changefreq">
+                        <SelectTrigger id="sitemap_changefreq">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="always">always</SelectItem>
+                            <SelectItem value="hourly">hourly</SelectItem>
+                            <SelectItem value="daily">daily</SelectItem>
+                            <SelectItem value="weekly">weekly</SelectItem>
+                            <SelectItem value="monthly">monthly</SelectItem>
+                            <SelectItem value="yearly">yearly</SelectItem>
+                            <SelectItem value="never">never</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </FormField>
+            </div>
+        </FormSection>
+
+        <FormSection title="Exclude URL Paths" description="Exclude specific paths from /sitemap.xml (one path per line, e.g. /pricing).">
+            <FormField label="Excluded Paths" for-id="sitemap_excluded_paths">
+                <Textarea
+                    id="sitemap_excluded_paths"
+                    v-model="form.seo_settings.sitemap_excluded_paths"
+                    rows="4"
+                    class="text-xs"
+                    placeholder="/pricing&#10;/contact"
+                />
+            </FormField>
+        </FormSection>
     </div>
 
     <!-- SEO: Redirects -->
@@ -303,96 +411,6 @@ const addTranslationKey = () => {
                 <p v-if="form.seo_redirects.length === 0" class="text-sm text-muted-foreground text-center py-4">
                     No redirects configured yet.
                 </p>
-            </CardContent>
-        </Card>
-    </div>
-
-    <!-- Localization: Languages -->
-    <div v-if="activeTab === 'localization-languages'" class="space-y-6">
-        <PageHeader title="Languages">
-            <template #actions>
-                <Button variant="outline" @click="addLanguage">
-                    <Plus class="w-4 h-4 mr-1.5" />
-                    Add Language
-                </Button>
-                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
-                    {{ saving ? 'Saving...' : 'Save Languages' }}
-                </Button>
-            </template>
-        </PageHeader>
-
-        <Card>
-            <CardContent class="pt-6 space-y-3">
-                <div v-for="(lang, idx) in form.languages" :key="idx" class="grid sm:grid-cols-12 gap-2 items-center border-b pb-3 last:border-b-0">
-                    <Input v-model="lang.code" placeholder="en" class="sm:col-span-2 text-xs" />
-                    <Input v-model="lang.name" placeholder="English" class="sm:col-span-3 text-sm" />
-                    <Input v-model="lang.native_name" placeholder="English" class="sm:col-span-3 text-sm" />
-                    <div class="sm:col-span-4 flex items-center justify-end gap-2">
-                        <label class="inline-flex items-center gap-1 text-xs">
-                            <Switch v-model="lang.rtl" />
-                            <span>RTL</span>
-                        </label>
-                        <label class="inline-flex items-center gap-1 text-xs">
-                            <Switch v-model="lang.enabled" />
-                            <span>On</span>
-                        </label>
-                        <Button size="sm" :variant="lang.is_default ? 'default' : 'outline'" @click="setDefaultLanguage(idx)">
-                            {{ lang.is_default ? 'Default' : 'Set Default' }}
-                        </Button>
-                        <Button v-if="form.languages.length > 1" variant="ghost" size="sm" @click="removeLanguage(idx)">
-                            <Trash2 class="w-4 h-4 text-destructive" />
-                        </Button>
-                    </div>
-                </div>
-            </CardContent>
-        </Card>
-    </div>
-
-    <!-- Localization: Translations -->
-    <div v-if="activeTab === 'localization-translations'" class="space-y-6">
-        <PageHeader title="Translations">
-            <template #actions>
-                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
-                    {{ saving ? 'Saving...' : 'Save Translations' }}
-                </Button>
-            </template>
-        </PageHeader>
-
-        <Card>
-            <CardContent class="pt-6 space-y-4">
-                <div class="flex items-center gap-3">
-                    <label class="text-sm font-medium">Language:</label>
-                    <Select v-model="selectedLangCode">
-                        <SelectTrigger class="w-56">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem v-for="lang in form.languages" :key="lang.code" :value="lang.code">
-                                {{ lang.name }} ({{ lang.code }})
-                            </SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-
-                <div class="space-y-2">
-                    <div
-                        v-for="(val, key) in (form.translations[selectedLangCode] || {})"
-                        :key="key"
-                        class="grid sm:grid-cols-12 gap-2 items-center"
-                    >
-                        <span class="sm:col-span-4 text-xs text-muted-foreground">{{ key }}</span>
-                        <Input v-model="form.translations[selectedLangCode][key]" class="sm:col-span-8" />
-                    </div>
-                </div>
-
-                <div class="pt-3 border-t flex flex-col sm:flex-row gap-2">
-                    <Input v-model="newTransKey" placeholder="New key (e.g. hero.cta)" class="sm:w-56 text-xs" />
-                    <Input v-model="newTransVal" placeholder="Translated text..." class="flex-1" />
-                    <Button variant="outline" @click="addTranslationKey">
-                        <Plus class="w-4 h-4 mr-1.5" />
-                        Add Key
-                    </Button>
-                </div>
             </CardContent>
         </Card>
     </div>

@@ -37,7 +37,7 @@ class InstallerService
      */
     public function requirements(): array
     {
-        $phpOk = version_compare(PHP_VERSION, '8.3.0', '>=');
+        $phpOk = version_compare(PHP_VERSION, '8.4.0', '>=');
 
         $extensions = [
             'pdo' => extension_loaded('pdo'),

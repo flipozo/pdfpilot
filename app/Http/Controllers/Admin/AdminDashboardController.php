@@ -114,6 +114,10 @@ class AdminDashboardController extends Controller
             'google_secret_set' => filled(config('services.google.client_secret')),
             'github_client_id' => (string) (config('services.github.client_id') ?? ''),
             'github_secret_set' => filled(config('services.github.client_secret')),
+            'facebook_client_id' => (string) (config('services.facebook.client_id') ?? ''),
+            'facebook_secret_set' => filled(config('services.facebook.client_secret')),
+            'apple_client_id' => (string) (config('services.apple.client_id') ?? ''),
+            'apple_secret_set' => filled(config('services.apple.client_secret')),
             'stripe_key' => (string) (config('cashier.key') ?? env('STRIPE_KEY', '')),
             'stripe_secret_set' => filled(config('cashier.secret') ?? env('STRIPE_SECRET')),
             'stripe_price_pro_monthly' => (string) env('STRIPE_PRICE_PRO_MONTHLY', ''),
@@ -145,8 +149,6 @@ class AdminDashboardController extends Controller
             'seo_settings' => array_merge($defaults['seo_settings'], (array) Setting::getValue('seo_settings', [])),
             'seo_pages' => Setting::getValue('seo_pages', $defaults['seo_pages']),
             'seo_redirects' => Setting::getValue('seo_redirects', $defaults['seo_redirects']),
-            'languages' => Setting::getValue('languages', $defaults['languages']),
-            'translations' => $this->loadLangFiles(),
             'contact_form' => array_merge($defaults['contact_form'], (array) Setting::getValue('contact_form', [])),
             'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
             'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
@@ -253,6 +255,10 @@ class AdminDashboardController extends Controller
             'google_client_secret' => ['nullable', 'string', 'max:255'],
             'github_client_id' => ['nullable', 'string', 'max:255'],
             'github_client_secret' => ['nullable', 'string', 'max:255'],
+            'facebook_client_id' => ['nullable', 'string', 'max:255'],
+            'facebook_client_secret' => ['nullable', 'string', 'max:255'],
+            'apple_client_id' => ['nullable', 'string', 'max:255'],
+            'apple_client_secret' => ['nullable', 'string', 'max:255'],
             'stripe_key' => ['nullable', 'string', 'max:255'],
             'stripe_secret' => ['nullable', 'string', 'max:255'],
             'stripe_price_pro_monthly' => ['nullable', 'string', 'max:255'],
@@ -310,6 +316,7 @@ class AdminDashboardController extends Controller
             'appearance' => ['nullable', 'array'],
             'appearance.brand_name' => ['nullable', 'string', 'max:80'],
             'appearance.logo_url' => ['nullable', 'string', 'max:500'],
+            'appearance.favicon_url' => ['nullable', 'string', 'max:500'],
             'appearance.primary_color' => ['nullable', 'string', 'max:20'],
             'appearance.footer_text' => ['nullable', 'string', 'max:255'],
             'appearance.show_pricing' => ['nullable', 'boolean'],
@@ -350,7 +357,17 @@ class AdminDashboardController extends Controller
             'seo_settings.default_description' => ['nullable', 'string', 'max:500'],
             'seo_settings.default_og_image' => ['nullable', 'string', 'max:500'],
             'seo_settings.sitemap_enabled' => ['nullable', 'boolean'],
+            'seo_settings.sitemap_include_tools' => ['nullable', 'boolean'],
+            'seo_settings.sitemap_include_blog' => ['nullable', 'boolean'],
+            'seo_settings.sitemap_include_pages' => ['nullable', 'boolean'],
+            'seo_settings.sitemap_default_priority' => ['nullable', 'numeric', 'min:0.1', 'max:1.0'],
+            'seo_settings.sitemap_default_changefreq' => ['nullable', 'string', 'in:always,hourly,daily,weekly,monthly,yearly,never'],
+            'seo_settings.sitemap_excluded_paths' => ['nullable', 'string', 'max:5000'],
             'seo_settings.robots_txt' => ['nullable', 'string', 'max:10000'],
+            'seo_settings.google_verification' => ['nullable', 'string', 'max:255'],
+            'seo_settings.bing_verification' => ['nullable', 'string', 'max:255'],
+            'seo_settings.yandex_verification' => ['nullable', 'string', 'max:255'],
+            'seo_settings.pinterest_verification' => ['nullable', 'string', 'max:255'],
             'seo_pages' => ['nullable', 'array'],
             'seo_pages.*.path' => ['required_with:seo_pages', 'string', 'max:255'],
             'seo_pages.*.title' => ['required_with:seo_pages', 'string', 'max:255'],
@@ -393,8 +410,6 @@ class AdminDashboardController extends Controller
             'payment_settings.number_format' => ['nullable', 'string', 'in:comma_dot,dot_comma'],
             'payment_settings.currency_format' => ['nullable', 'string', 'in:symbol_before,symbol_after,iso_before,iso_after,symbol_iso,iso_symbol,iso_symbol_before'],
             'payment_settings.stripe_enabled' => ['nullable', 'boolean'],
-            'payment_settings.manual_payments_enabled' => ['nullable', 'boolean'],
-            'payment_settings.manual_instructions' => ['nullable', 'string', 'max:2000'],
             'payment_settings.invoice_prefix' => ['nullable', 'string', 'max:20'],
             'payment_settings.min_receipt_number' => ['nullable', 'integer', 'min:1', 'max:999999999'],
             'payment_settings.gateway_order' => ['nullable', 'array'],
@@ -415,8 +430,12 @@ class AdminDashboardController extends Controller
             'signin_settings.social_login_enabled' => ['nullable', 'boolean'],
             'signin_settings.google_enabled' => ['nullable', 'boolean'],
             'signin_settings.github_enabled' => ['nullable', 'boolean'],
+            'signin_settings.facebook_enabled' => ['nullable', 'boolean'],
+            'signin_settings.apple_enabled' => ['nullable', 'boolean'],
             'signin_settings.google_storage' => ['nullable', 'string', 'in:database,env'],
             'signin_settings.github_storage' => ['nullable', 'string', 'in:database,env'],
+            'signin_settings.facebook_storage' => ['nullable', 'string', 'in:database,env'],
+            'signin_settings.apple_storage' => ['nullable', 'string', 'in:database,env'],
             'backup_settings' => ['nullable', 'array'],
             'backup_settings.default_scope' => ['nullable', 'string', 'in:db,files,full'],
             'backup_settings.schedule_enabled' => ['nullable', 'boolean'],
@@ -446,6 +465,8 @@ class AdminDashboardController extends Controller
             'PDFTOOLS_GOTENBERG_URL' => (string) ($validated['gotenberg_url'] ?? ''),
             'GOOGLE_CLIENT_ID' => (string) ($validated['google_client_id'] ?? ''),
             'GITHUB_CLIENT_ID' => (string) ($validated['github_client_id'] ?? ''),
+            'FACEBOOK_CLIENT_ID' => (string) ($validated['facebook_client_id'] ?? ''),
+            'APPLE_CLIENT_ID' => (string) ($validated['apple_client_id'] ?? ''),
             'STRIPE_KEY' => (string) ($validated['stripe_key'] ?? ''),
             'STRIPE_PRICE_PRO_MONTHLY' => (string) ($validated['stripe_price_pro_monthly'] ?? ''),
             'STRIPE_PRICE_PRO_YEARLY' => (string) ($validated['stripe_price_pro_yearly'] ?? ''),
@@ -475,6 +496,12 @@ class AdminDashboardController extends Controller
         }
         if (filled($validated['github_client_secret'] ?? null)) {
             $envUpdates['GITHUB_CLIENT_SECRET'] = (string) $validated['github_client_secret'];
+        }
+        if (filled($validated['facebook_client_secret'] ?? null)) {
+            $envUpdates['FACEBOOK_CLIENT_SECRET'] = (string) $validated['facebook_client_secret'];
+        }
+        if (filled($validated['apple_client_secret'] ?? null)) {
+            $envUpdates['APPLE_CLIENT_SECRET'] = (string) $validated['apple_client_secret'];
         }
         if (filled($validated['stripe_secret'] ?? null)) {
             $envUpdates['STRIPE_SECRET'] = (string) $validated['stripe_secret'];

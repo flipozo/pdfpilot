@@ -93,6 +93,12 @@ class FortifyServiceProvider extends ServiceProvider
             'github' => (bool) ($signin['github_enabled'] ?? true)
                 && filled(config('services.github.client_id'))
                 && filled(config('services.github.client_secret')),
+            'facebook' => (bool) ($signin['facebook_enabled'] ?? true)
+                && filled(config('services.facebook.client_id'))
+                && filled(config('services.facebook.client_secret')),
+            'apple' => (bool) ($signin['apple_enabled'] ?? true)
+                && filled(config('services.apple.client_id'))
+                && filled(config('services.apple.client_secret')),
         ];
     }
 }

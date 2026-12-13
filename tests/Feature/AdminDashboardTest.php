@@ -217,14 +217,6 @@ class AdminDashboardTest extends TestCase
             'seo_redirects' => [
                 ['from_path' => '/legacy-merge', 'to_url' => '/tools/merge-pdf', 'status_code' => 301, 'enabled' => true],
             ],
-            'languages' => [
-                ['code' => 'en', 'name' => 'English', 'native_name' => 'English', 'rtl' => false, 'enabled' => true, 'is_default' => true],
-                ['code' => 'ar', 'name' => 'Arabic', 'native_name' => 'العربية', 'rtl' => true, 'enabled' => true, 'is_default' => false],
-            ],
-            'translations' => [
-                'en' => ['nav.tools' => 'Tools'],
-                'ar' => ['nav.tools' => 'الأدوات'],
-            ],
         ]);
 
         $this->get('/ads.txt')
@@ -244,11 +236,6 @@ class AdminDashboardTest extends TestCase
         $this->get('/legacy-merge')
             ->assertRedirect('/tools/merge-pdf')
             ->assertStatus(301);
-
-        $this->post('/locale/ar')->assertRedirect();
-        $this->get('/')
-            ->assertOk()
-            ->assertSee('dir="rtl"', false);
     }
 
     public function test_content_pages_blog_faq_and_contact_messages_work_end_to_end(): void

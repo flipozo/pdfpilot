@@ -51,37 +51,53 @@ class PublicMetaController extends Controller
 
         abort_if(empty($seo['sitemap_enabled']), 404);
 
-        $sitemap = Sitemap::create()
-            ->add(Url::create(url('/'))->setPriority(1.0))
-            ->add(Url::create(url('/pricing')))
-            ->add(Url::create(url('/blog')))
-            ->add(Url::create(url('/faq')))
-            ->add(Url::create(url('/contact')))
-            ->add(Url::create(url('/privacy')))
-            ->add(Url::create(url('/terms')))
-            ->add(Url::create(url('/tools/scan-to-pdf')));
+        $defaultPriority = (float) ($seo['sitemap_default_priority'] ?? 0.8);
+        $defaultFreq = (string) ($seo['sitemap_default_changefreq'] ?? 'weekly');
+        $excluded = collect(preg_split('/\r\n|\r|\n/', (string) ($seo['sitemap_excluded_paths'] ?? '')) ?: [])
+            ->map(fn (string $p): string => '/'.ltrim(trim($p), '/'))
+            ->filter(fn (string $p): bool => $p !== '/')
+            ->values()
+            ->all();
 
-        foreach (config('pdftools.tools', []) as $slug => $tool) {
-            if (is_array($tool) && $availability->isEnabled((string) $slug, $tool)) {
-                $sitemap->add(Url::create(url("/tools/{$slug}")));
+        $addUrl = function (Sitemap $sitemap, string $path, ?float $priority = null, mixed $lastMod = null) use ($excluded, $defaultPriority, $defaultFreq): void {
+            $normalized = '/'.ltrim($path, '/');
+            if ($normalized !== '/' && in_array($normalized, $excluded, true)) {
+                return;
+            }
+            $tag = Url::create(url($normalized))
+                ->setPriority($priority ?? $defaultPriority)
+                ->setChangeFrequency($defaultFreq);
+            if ($lastMod) {
+                $tag->setLastModificationDate($lastMod);
+            }
+            $sitemap->add($tag);
+        };
+
+        $sitemap = Sitemap::create();
+        $addUrl($sitemap, '/', 1.0);
+        foreach (['/pricing', '/blog', '/faq', '/contact', '/privacy', '/terms', '/tools/scan-to-pdf'] as $staticPath) {
+            $addUrl($sitemap, $staticPath);
+        }
+
+        if (! empty($seo['sitemap_include_tools'])) {
+            foreach (config('pdftools.tools', []) as $slug => $tool) {
+                if (is_array($tool) && $availability->isEnabled((string) $slug, $tool)) {
+                    $addUrl($sitemap, "/tools/{$slug}", 0.9);
+                }
             }
         }
 
-        Page::query()->where('is_published', true)->get(['slug', 'updated_at'])->each(function (Page $page) use ($sitemap): void {
-            $tag = Url::create(url("/p/{$page->slug}"));
-            if ($page->updated_at) {
-                $tag->setLastModificationDate($page->updated_at);
-            }
-            $sitemap->add($tag);
-        });
+        if (! empty($seo['sitemap_include_pages'])) {
+            Page::query()->where('is_published', true)->get(['slug', 'updated_at'])->each(function (Page $page) use ($sitemap, $addUrl): void {
+                $addUrl($sitemap, "/p/{$page->slug}", null, $page->updated_at);
+            });
+        }
 
-        BlogPost::query()->where('is_published', true)->get(['slug', 'updated_at'])->each(function (BlogPost $post) use ($sitemap): void {
-            $tag = Url::create(url("/blog/{$post->slug}"));
-            if ($post->updated_at) {
-                $tag->setLastModificationDate($post->updated_at);
-            }
-            $sitemap->add($tag);
-        });
+        if (! empty($seo['sitemap_include_blog'])) {
+            BlogPost::query()->where('is_published', true)->get(['slug', 'updated_at'])->each(function (BlogPost $post) use ($sitemap, $addUrl): void {
+                $addUrl($sitemap, "/blog/{$post->slug}", null, $post->updated_at);
+            });
+        }
 
         return response($sitemap->render(), 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }

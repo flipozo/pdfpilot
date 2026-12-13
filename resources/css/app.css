@@ -3,6 +3,38 @@
 @source '../**/*.vue';
 @source '../**/*.js';
 
+@font-face {
+    font-family: 'Graphik';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('/fonts/graphik/GraphikRegular.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Graphik';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('/fonts/graphik/GraphikMedium.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Graphik';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url('/fonts/graphik/GraphikSemibold.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'Graphik';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('/fonts/graphik/GraphikBold.woff') format('woff');
+}
+
 @theme {
     --font-sans: 'Graphik', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';

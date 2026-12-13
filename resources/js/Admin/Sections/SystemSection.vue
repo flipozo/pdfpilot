@@ -371,62 +371,50 @@ watch(() => props.activeTab, (tab) => {
                     <RefreshCw class="w-4 h-4 mr-1.5" />
                     Refresh
                 </Button>
-                <Button variant="outline" :disabled="loadingLogs" @click="clearAuditLogs">
+                <Button variant="destructive" :disabled="loadingLogs" @click="clearAuditLogs">
                     <Trash2 class="w-4 h-4 mr-1.5" />
                     Clear Log
                 </Button>
             </template>
         </PageHeader>
 
-        <Card>
-            <CardContent class="pt-6 space-y-4">
-                <div class="flex flex-col sm:flex-row gap-3">
-                    <Input
-                        v-model="logSearch"
-                        placeholder="Search action, target, or IP..."
-                        @keyup.enter="refreshAuditLogs"
-                        class="sm:max-w-xs"
-                    />
-                    <Select
-                        :model-value="logActionFilter || '__all__'"
-                        @update:model-value="(v) => { logActionFilter = v === '__all__' ? '' : v; refreshAuditLogs(); }"
-                    >
-                        <SelectTrigger class="sm:w-56">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="__all__">All Actions</SelectItem>
-                            <SelectItem value="settings.updated">settings.updated</SelectItem>
-                            <SelectItem value="user.role_updated">user.role_updated</SelectItem>
-                            <SelectItem value="system_tool.executed">system_tool.executed</SelectItem>
-                            <SelectItem value="site_doctor.checked">site_doctor.checked</SelectItem>
-                            <SelectItem value="audit_log.cleared">audit_log.cleared</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <Button variant="outline" size="sm" @click="refreshAuditLogs">Filter</Button>
-                </div>
+        <DataTable
+            :rows="auditLogRows"
+            :columns="auditLogColumns"
+            :get-row-id="(row) => String(row.id)"
+            search-placeholder="Search action, target, or IP..."
+            empty-title="No audit log entries yet"
+        >
+            <template #cell-action="{ row }">
+                <Badge variant="secondary">{{ row.action }}</Badge>
+            </template>
+            <template #cell-target="{ row }">
+                <span class="text-xs">{{ row.target || '—' }}</span>
+            </template>
+            <template #cell-ip_address="{ row }">
+                <span class="text-xs text-muted-foreground">{{ row.ip_address || '—' }}</span>
+            </template>
+            <template #cell-created_at="{ row }">
+                <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>
+            </template>
+        </DataTable>
+    </div>
 
-                <DataTable
-                    :rows="auditLogRows"
-                    :columns="auditLogColumns"
-                    :get-row-id="(row) => String(row.id)"
-                    :show-toolbar="false"
-                    empty-title="No audit log entries yet"
-                >
-                    <template #cell-action="{ row }">
-                        <Badge variant="secondary">{{ row.action }}</Badge>
-                    </template>
-                    <template #cell-target="{ row }">
-                        <span class="text-xs">{{ row.target || '—' }}</span>
-                    </template>
-                    <template #cell-ip_address="{ row }">
-                        <span class="text-xs text-muted-foreground">{{ row.ip_address || '—' }}</span>
-                    </template>
-                    <template #cell-created_at="{ row }">
-                        <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>
-                    </template>
-                </DataTable>
-            </CardContent>
-        </Card>
+    <!-- System: Email Logs -->
+    <div v-if="activeTab === 'email-logs'" class="space-y-6">
+        <PageHeader title="Email Logs" />
+
+        <DataTable
+            :rows="[]"
+            :columns="[
+                { id: 'recipient', header: 'Recipient', accessorKey: 'recipient', sortable: true },
+                { id: 'subject', header: 'Subject', accessorKey: 'subject', sortable: true },
+                { id: 'status', header: 'Status', accessorKey: 'status', sortable: true },
+                { id: 'created_at', header: 'Sent At', accessorKey: 'created_at', sortable: true },
+            ]"
+            :get-row-id="(row) => String(row.id)"
+            search-placeholder="Search email logs..."
+            empty-title="No email logs recorded yet"
+        />
     </div>
 </template>

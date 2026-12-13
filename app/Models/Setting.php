@@ -89,6 +89,7 @@ class Setting extends Model
             'appearance' => [
                 'brand_name' => 'PDFTools',
                 'logo_url' => '',
+                'favicon_url' => '',
                 'primary_color' => '#2563eb',
                 'footer_text' => 'PDFTools — Private, temporary PDF & image processing.',
                 'show_pricing' => true,
@@ -256,7 +257,17 @@ class Setting extends Model
                 'default_description' => 'Private, fast, browser-ready PDF & image tools.',
                 'default_og_image' => '',
                 'sitemap_enabled' => true,
+                'sitemap_include_tools' => true,
+                'sitemap_include_blog' => true,
+                'sitemap_include_pages' => true,
+                'sitemap_default_priority' => '0.8',
+                'sitemap_default_changefreq' => 'weekly',
+                'sitemap_excluded_paths' => '',
                 'robots_txt' => "User-agent: *\nAllow: /\n",
+                'google_verification' => '',
+                'bing_verification' => '',
+                'yandex_verification' => '',
+                'pinterest_verification' => '',
             ],
             'seo_pages' => [
                 [
@@ -273,16 +284,6 @@ class Setting extends Model
                 ],
             ],
             'seo_redirects' => [],
-            'languages' => [
-                [
-                    'code' => 'en',
-                    'name' => 'English',
-                    'native_name' => 'English',
-                    'rtl' => false,
-                    'enabled' => true,
-                    'is_default' => true,
-                ],
-            ],
             'contact_form' => [
                 'enabled' => true,
                 'title' => 'Contact Us',
@@ -315,11 +316,9 @@ class Setting extends Model
                 'number_format' => 'comma_dot',
                 'currency_format' => 'symbol_before',
                 'stripe_enabled' => true,
-                'manual_payments_enabled' => true,
-                'manual_instructions' => '',
                 'invoice_prefix' => 'INV-',
                 'min_receipt_number' => 1,
-                'gateway_order' => ['stripe', 'manual', 'paypal', 'razorpay'],
+                'gateway_order' => ['stripe', 'paypal', 'razorpay'],
                 'gateways' => [
                     'stripe' => ['mode' => 'live', 'test_key' => '', 'test_secret' => '', 'webhook_secret' => ''],
                     'paypal' => ['enabled' => false, 'mode' => 'live', 'live_client_id' => '', 'live_secret' => '', 'test_client_id' => '', 'test_secret' => ''],
@@ -342,8 +341,12 @@ class Setting extends Model
                 'social_login_enabled' => true,
                 'google_enabled' => true,
                 'github_enabled' => true,
+                'facebook_enabled' => true,
+                'apple_enabled' => true,
                 'google_storage' => 'env',
                 'github_storage' => 'env',
+                'facebook_storage' => 'env',
+                'apple_storage' => 'env',
             ],
             'backup_settings' => [
                 'default_scope' => 'db',

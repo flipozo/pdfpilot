@@ -1,8 +1,88 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import * as Icons from '@lucide/vue';
+import {
+    AlignLeft,
+    Camera,
+    Code,
+    Crop,
+    EyeOff,
+    FileCode,
+    FileImage,
+    FileOutput,
+    FilePlus,
+    Files,
+    FileText,
+    FileType,
+    FormInput,
+    GitCompare,
+    Hash,
+    Image,
+    ImageDown,
+    Images,
+    Layers,
+    LayoutGrid,
+    Lock,
+    Minimize,
+    Minimize2,
+    Pencil,
+    PenTool,
+    Presentation,
+    RefreshCw,
+    RotateCw,
+    Scaling,
+    ScanText,
+    Scissors,
+    Sheet,
+    Stamp,
+    Table,
+    Tags,
+    Trash2,
+    Unlock,
+    Wrench,
+} from '@lucide/vue';
 import PlanBadge from '@/Components/PlanBadge.vue';
+
+const ICON_MAP = {
+    'align-left': AlignLeft,
+    camera: Camera,
+    code: Code,
+    crop: Crop,
+    'eye-off': EyeOff,
+    'file-code': FileCode,
+    'file-image': FileImage,
+    'file-output': FileOutput,
+    'file-plus': FilePlus,
+    files: Files,
+    'file-text': FileText,
+    'file-type': FileType,
+    'form-input': FormInput,
+    'git-compare': GitCompare,
+    hash: Hash,
+    image: Image,
+    'image-down': ImageDown,
+    images: Images,
+    layers: Layers,
+    'layout-grid': LayoutGrid,
+    lock: Lock,
+    minimize: Minimize,
+    'minimize-2': Minimize2,
+    pencil: Pencil,
+    'pen-tool': PenTool,
+    presentation: Presentation,
+    'refresh-cw': RefreshCw,
+    'rotate-cw': RotateCw,
+    scaling: Scaling,
+    'scan-text': ScanText,
+    scissors: Scissors,
+    sheet: Sheet,
+    stamp: Stamp,
+    table: Table,
+    tags: Tags,
+    'trash-2': Trash2,
+    unlock: Unlock,
+    wrench: Wrench,
+};
 
 const props = defineProps({
     tool: { type: Object, required: true },
@@ -11,13 +91,7 @@ const props = defineProps({
 
 const emit = defineEmits(['upgrade-required']);
 
-const iconComponent = computed(() => {
-    const pascal = String(props.tool.icon || 'file-text')
-        .split('-')
-        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-        .join('');
-    return Icons[pascal] || Icons.FileText;
-});
+const iconComponent = computed(() => ICON_MAP[props.tool.icon] || FileText);
 
 const categoryColorClass = computed(() => {
     const map = {

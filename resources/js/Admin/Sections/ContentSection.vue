@@ -1,11 +1,16 @@
 <script setup>
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import {
     Badge,
     Button,
     Card,
     CardContent,
+    Checkbox,
     DataTable,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
     FormField,
     FormSection,
     Input,
@@ -20,7 +25,7 @@ import {
     Textarea,
     useToast,
 } from '@flipozo/admin-ui';
-import { Save, Plus, Trash2 } from '@lucide/vue';
+import { Copy, ExternalLink, File, MoreVertical, Plus, Save, Trash2 } from '@lucide/vue';
 import { apiRequest, getXsrfToken } from '../api';
 
 const props = defineProps({
@@ -43,6 +48,76 @@ const messagesList = ref((props.content?.messages || []).map((m) => ({ ...m })))
 const mediaList = ref((props.mediaItems || []).map((m) => ({ ...m })));
 const uploadingMedia = ref(false);
 const mediaFileInput = ref(null);
+const mediaSearch = ref('');
+const mediaSort = ref('newest');
+const selectedMediaIds = ref([]);
+
+const filteredMediaList = computed(() => {
+    const query = mediaSearch.value.trim().toLowerCase();
+    const items = query
+        ? mediaList.value.filter((item) => (item.file_name || '').toLowerCase().includes(query))
+        : [...mediaList.value];
+
+    if (mediaSort.value === 'oldest') {
+        items.sort((a, b) => Number(a.id) - Number(b.id));
+    } else if (mediaSort.value === 'name') {
+        items.sort((a, b) => (a.file_name || '').localeCompare(b.file_name || ''));
+    } else if (mediaSort.value === 'size') {
+        items.sort((a, b) => Number(b.size || 0) - Number(a.size || 0));
+    } else {
+        items.sort((a, b) => Number(b.id) - Number(a.id));
+    }
+
+    return items;
+});
+
+const allMediaSelected = computed(
+    () => filteredMediaList.value.length > 0 && filteredMediaList.value.every((item) => selectedMediaIds.value.includes(item.id)),
+);
+
+const toggleSelectAllMedia = (checked) => {
+    if (checked) {
+        selectedMediaIds.value = filteredMediaList.value.map((item) => item.id);
+    } else {
+        selectedMediaIds.value = [];
+    }
+};
+
+const toggleMediaSelection = (id, checked) => {
+    if (checked) {
+        if (!selectedMediaIds.value.includes(id)) {
+            selectedMediaIds.value.push(id);
+        }
+    } else {
+        selectedMediaIds.value = selectedMediaIds.value.filter((item) => item !== id);
+    }
+};
+
+const bulkDeleteMedia = async () => {
+    if (selectedMediaIds.value.length === 0) return;
+    const ids = [...selectedMediaIds.value];
+    for (const id of ids) {
+        await deleteMediaItem(id);
+    }
+    selectedMediaIds.value = [];
+};
+
+const copyMediaUrl = async (url) => {
+    try {
+        await navigator.clipboard.writeText(url);
+        toast.success('Copied', 'File URL copied to clipboard.');
+    } catch {
+        toast.error('Copy failed', 'Could not copy URL.');
+    }
+};
+
+const formatFileSize = (bytes) => {
+    const size = Number(bytes || 0);
+    if (size >= 1024 * 1024) {
+        return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+    }
+    return `${(size / 1024).toFixed(2)} KB`;
+};
 
 const newPage = reactive({ title: '', slug: '', meta_description: '', content: '', is_published: true });
 const newCategory = reactive({ name: '', slug: '', description: '' });
@@ -289,41 +364,122 @@ const categoryColumns = [
 
     <!-- Content: Media Library -->
     <div v-if="activeTab === 'content-media'" class="space-y-6">
-        <PageHeader title="Media Library">
+        <PageHeader title="All uploaded files">
             <template #actions>
                 <input ref="mediaFileInput" type="file" class="hidden" :disabled="uploadingMedia" @change="handleMediaUpload" />
                 <Button type="button" :loading="uploadingMedia" @click="mediaFileInput?.click()">
                     <Plus class="w-4 h-4 mr-1.5" />
-                    {{ uploadingMedia ? 'Uploading...' : 'Add Media' }}
+                    {{ uploadingMedia ? 'Uploading...' : 'Upload New File' }}
                 </Button>
             </template>
         </PageHeader>
 
-        <DataTable
-            :rows="mediaList"
-            :columns="mediaColumns"
-            :get-row-id="(row) => String(row.id)"
-            search-placeholder="Search media files..."
-            empty-title="No media uploaded yet"
-        >
-            <template #cell-file_name="{ row }">
-                <span class="font-medium">{{ row.file_name }}</span>
-            </template>
-            <template #cell-mime_type="{ row }">
-                <span class="text-xs">{{ row.mime_type }}</span>
-            </template>
-            <template #cell-size="{ row }">
-                <span class="text-xs">{{ (row.size / 1024).toFixed(1) }} KB</span>
-            </template>
-            <template #cell-url="{ row }">
-                <a :href="row.url" target="_blank" class="text-xs underline">Open</a>
-            </template>
-            <template #actions="{ row }">
-                <Button variant="ghost" size="sm" @click="deleteMediaItem(row.id)">
-                    <Trash2 class="text-destructive" />
-                </Button>
-            </template>
-        </DataTable>
+        <Card>
+            <CardContent class="pt-6 space-y-4">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+                    <div class="space-y-2">
+                        <p class="text-sm font-semibold text-foreground">All files</p>
+                        <label class="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+                            <Checkbox
+                                :model-value="allMediaSelected"
+                                @update:model-value="toggleSelectAllMedia"
+                            />
+                            <span>Select All</span>
+                        </label>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger as-child>
+                                <Button variant="outline" size="sm" :disabled="selectedMediaIds.length === 0">
+                                    Bulk Action{{ selectedMediaIds.length > 0 ? ` (${selectedMediaIds.length})` : '' }}
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem class="text-destructive" @click="bulkDeleteMedia">
+                                    <Trash2 class="w-4 h-4 mr-2" />
+                                    Delete Selected
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+
+                        <Select v-model="mediaSort">
+                            <SelectTrigger class="w-[160px]">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="newest">Sort by newest</SelectItem>
+                                <SelectItem value="oldest">Sort by oldest</SelectItem>
+                                <SelectItem value="name">Sort by name</SelectItem>
+                                <SelectItem value="size">Sort by size</SelectItem>
+                            </SelectContent>
+                        </Select>
+
+                        <Input
+                            v-model="mediaSearch"
+                            placeholder="Search your files"
+                            class="w-full sm:w-[220px]"
+                        />
+                    </div>
+                </div>
+
+                <div v-if="filteredMediaList.length === 0" class="py-12 text-center text-sm text-muted-foreground">
+                    No media files found.
+                </div>
+
+                <div v-else class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                    <div
+                        v-for="row in filteredMediaList"
+                        :key="row.id"
+                        class="group rounded-lg border border-border bg-card p-2 transition-colors hover:border-primary/40"
+                    >
+                        <div class="relative aspect-[4/3] w-full overflow-hidden rounded-md bg-muted/40 flex items-center justify-center">
+                            <div class="absolute top-1.5 left-1.5 z-10">
+                                <Checkbox
+                                    :model-value="selectedMediaIds.includes(row.id)"
+                                    @update:model-value="(val) => toggleMediaSelection(row.id, val)"
+                                />
+                            </div>
+                            <div class="absolute top-1 right-1 z-10">
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger as-child>
+                                        <Button variant="ghost" size="sm" class="h-7 w-7 p-0 bg-background/80 hover:bg-background">
+                                            <MoreVertical class="w-3.5 h-3.5" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem @click="copyMediaUrl(row.url)">
+                                            <Copy class="w-4 h-4 mr-2" />
+                                            Copy URL
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem as="a" :href="row.url" target="_blank">
+                                            <ExternalLink class="w-4 h-4 mr-2" />
+                                            Open
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem class="text-destructive" @click="deleteMediaItem(row.id)">
+                                            <Trash2 class="w-4 h-4 mr-2" />
+                                            Delete
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </div>
+                            <img
+                                v-if="row.mime_type?.startsWith('image/')"
+                                :src="row.url"
+                                :alt="row.file_name"
+                                class="h-full w-full object-contain"
+                                loading="lazy"
+                            />
+                            <File v-else class="w-10 h-10 text-muted-foreground/60" />
+                        </div>
+                        <div class="mt-2 px-1">
+                            <p class="truncate text-xs font-medium text-foreground" :title="row.file_name">{{ row.file_name }}</p>
+                            <p class="text-[11px] text-muted-foreground">{{ formatFileSize(row.size) }}</p>
+                        </div>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
     </div>
 
     <!-- Content: Blog Posts -->

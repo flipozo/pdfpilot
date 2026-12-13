@@ -1,7 +1,11 @@
 <script setup>
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import {
     Button,
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
     DataTable,
     FormField,
     FormSection,
@@ -233,22 +237,75 @@ const couponColumns = [
     { id: 'is_active', header: 'Active', accessorKey: 'is_active', sortable: true },
 ];
 
+const creatingOrder = ref(false);
+const orderProductSearch = ref('');
+const orderDiscountCents = ref(0);
+
+const selectedOrderProduct = computed(() => {
+    if (newPayment.plan_id) {
+        const plan = plansList.value.find((p) => String(p.id) === String(newPayment.plan_id));
+        if (plan) {
+            return { type: 'plan', name: plan.name, price_cents: Number(plan.price_monthly_cents || 0) };
+        }
+    }
+    if (newPayment.credit_pack_id) {
+        const pack = creditPacksList.value.find((cp) => String(cp.id) === String(newPayment.credit_pack_id));
+        if (pack) {
+            return { type: 'credit_pack', name: `${pack.name} (${pack.credits} cr)`, price_cents: Number(pack.price_cents || 0) };
+        }
+    }
+    return null;
+});
+
+const orderSubtotalCents = computed(() => {
+    if (selectedOrderProduct.value) {
+        return selectedOrderProduct.value.price_cents;
+    }
+    return Number(newPayment.amount_cents || 0);
+});
+
+const orderTotalCents = computed(() => Math.max(0, orderSubtotalCents.value - Number(orderDiscountCents.value || 0)));
+
+const selectOrderProduct = (value) => {
+    if (value === 'none') {
+        newPayment.plan_id = '';
+        newPayment.credit_pack_id = '';
+        return;
+    }
+    if (value.startsWith('plan:')) {
+        newPayment.plan_id = value.replace('plan:', '');
+        newPayment.credit_pack_id = '';
+        const plan = plansList.value.find((p) => String(p.id) === newPayment.plan_id);
+        if (plan) newPayment.amount_cents = Number(plan.price_monthly_cents || 0);
+    } else if (value.startsWith('pack:')) {
+        newPayment.credit_pack_id = value.replace('pack:', '');
+        newPayment.plan_id = '';
+        const pack = creditPacksList.value.find((cp) => String(cp.id) === newPayment.credit_pack_id);
+        if (pack) newPayment.amount_cents = Number(pack.price_cents || 0);
+    }
+};
+
 const recordPayment = async () => {
     try {
         const res = await apiRequest('/admin/sales/payments', 'POST', {
             user_id: newPayment.user_id ? Number(newPayment.user_id) : null,
             plan_id: newPayment.plan_id ? Number(newPayment.plan_id) : null,
             credit_pack_id: newPayment.credit_pack_id ? Number(newPayment.credit_pack_id) : null,
-            amount_cents: Number(newPayment.amount_cents),
+            amount_cents: creatingOrder.value ? orderTotalCents.value : Number(newPayment.amount_cents),
             currency: newPayment.currency,
             status: newPayment.status,
             provider: newPayment.provider,
             notes: newPayment.notes,
         });
         paymentsList.value.unshift(res.payment);
-        toast.success('Payment recorded');
+        creatingOrder.value = false;
+        orderDiscountCents.value = 0;
+        newPayment.plan_id = '';
+        newPayment.credit_pack_id = '';
+        newPayment.notes = '';
+        toast.success('Order created');
     } catch (err) {
-        toast.error('Failed to record payment', err.message);
+        toast.error('Failed to create order', err.message);
     }
 };
 
@@ -266,91 +323,151 @@ const updatePaymentStatus = async (payment, status) => {
 <template>
     <!-- Sales: Orders -->
     <div v-if="activeTab === 'sales-payments'" class="space-y-6">
-        <PageHeader title="Orders" />
+        <template v-if="!creatingOrder">
+            <PageHeader title="Orders">
+                <template #actions>
+                    <Button @click="creatingOrder = true">
+                        <Plus class="w-4 h-4 mr-1.5" />
+                        Create Order
+                    </Button>
+                </template>
+            </PageHeader>
+        </template>
 
-        <FormSection title="Record Payment" description="Create a manual or offline payment record.">
-            <div class="grid sm:grid-cols-3 gap-3">
-                <FormField label="Member">
-                    <Select
-                        :model-value="newPayment.user_id ? String(newPayment.user_id) : 'none'"
-                        @update:model-value="(v) => (newPayment.user_id = v === 'none' ? '' : v)"
-                    >
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="none">Guest / None</SelectItem>
-                            <SelectItem v-for="u in userRows" :key="u.id" :value="String(u.id)">{{ u.name }} ({{ u.email }})</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
-                <FormField label="Plan (optional)">
-                    <Select
-                        :model-value="newPayment.plan_id ? String(newPayment.plan_id) : 'none'"
-                        @update:model-value="(v) => (newPayment.plan_id = v === 'none' ? '' : v)"
-                    >
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="none">None</SelectItem>
-                            <SelectItem v-for="p in plansList" :key="p.id" :value="String(p.id)">{{ p.name }}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
-                <FormField label="Credit Pack (optional)">
-                    <Select
-                        :model-value="newPayment.credit_pack_id ? String(newPayment.credit_pack_id) : 'none'"
-                        @update:model-value="(v) => (newPayment.credit_pack_id = v === 'none' ? '' : v)"
-                    >
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="none">None</SelectItem>
-                            <SelectItem v-for="cp in creditPacksList" :key="cp.id" :value="String(cp.id)">{{ cp.name }} ({{ cp.credits }} cr)</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
+        <template v-else>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-sm">
+                    <button type="button" class="font-semibold text-foreground hover:underline" @click="creatingOrder = false">
+                        Orders
+                    </button>
+                    <span class="text-muted-foreground">&gt;</span>
+                    <span class="text-muted-foreground">Create Order</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <Button variant="outline" @click="creatingOrder = false">Cancel</Button>
+                    <Button @click="recordPayment">Create Order</Button>
+                </div>
             </div>
-            <div class="grid sm:grid-cols-4 gap-3">
-                <FormField label="Amount (cents)">
-                    <Input v-model="newPayment.amount_cents" type="number" min="0" />
-                </FormField>
-                <FormField label="Currency">
-                    <Input v-model="newPayment.currency" maxlength="3" />
-                </FormField>
-                <FormField label="Status">
-                    <Select v-model="newPayment.status">
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="paid">paid</SelectItem>
-                            <SelectItem value="pending">pending</SelectItem>
-                            <SelectItem value="failed">failed</SelectItem>
-                            <SelectItem value="refunded">refunded</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
-                <FormField label="Provider">
-                    <Select v-model="newPayment.provider">
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="manual">manual</SelectItem>
-                            <SelectItem value="stripe">stripe</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
+
+            <div class="grid lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-8 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Products</CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-3">
+                            <div class="flex gap-2">
+                                <Input v-model="orderProductSearch" placeholder="Search products..." class="flex-1" />
+                                <Select
+                                    :model-value="newPayment.plan_id ? `plan:${newPayment.plan_id}` : newPayment.credit_pack_id ? `pack:${newPayment.credit_pack_id}` : 'none'"
+                                    @update:model-value="selectOrderProduct"
+                                >
+                                    <SelectTrigger class="w-[220px]">
+                                        <SelectValue placeholder="Browse" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="none">None</SelectItem>
+                                        <SelectItem v-for="p in plansList" :key="`plan-${p.id}`" :value="`plan:${p.id}`">
+                                            {{ p.name }} ({{ formatMoney(p.price_monthly_cents) }})
+                                        </SelectItem>
+                                        <SelectItem v-for="cp in creditPacksList" :key="`pack-${cp.id}`" :value="`pack:${cp.id}`">
+                                            {{ cp.name }} ({{ cp.credits }} cr - {{ formatMoney(cp.price_cents) }})
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div v-if="selectedOrderProduct" class="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
+                                <span class="font-medium">{{ selectedOrderProduct.name }}</span>
+                                <span>{{ formatMoney(selectedOrderProduct.price_cents) }}</span>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Payment</CardTitle>
+                        </CardHeader>
+                        <CardContent class="space-y-4">
+                            <div class="rounded-lg border border-border divide-y divide-border text-sm">
+                                <div class="flex items-center justify-between px-4 py-2.5">
+                                    <span class="text-muted-foreground">Subtotal</span>
+                                    <span>{{ formatMoney(orderSubtotalCents) }}</span>
+                                </div>
+                                <div class="flex items-center justify-between px-4 py-2.5 gap-4">
+                                    <span class="text-muted-foreground">Add Discount (cents)</span>
+                                    <Input v-model="orderDiscountCents" type="number" min="0" class="w-32 h-8 text-right" />
+                                </div>
+                                <div class="flex items-center justify-between px-4 py-2.5 font-semibold">
+                                    <span>Total</span>
+                                    <span>{{ formatMoney(orderTotalCents) }}</span>
+                                </div>
+                            </div>
+
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <FormField label="Payment Status">
+                                    <Select v-model="newPayment.status">
+                                        <SelectTrigger>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="paid">Paid</SelectItem>
+                                            <SelectItem value="pending">Pending</SelectItem>
+                                            <SelectItem value="failed">Failed</SelectItem>
+                                            <SelectItem value="refunded">Refunded</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </FormField>
+                                <FormField label="Provider">
+                                    <Select v-model="newPayment.provider">
+                                        <SelectTrigger>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="manual">manual</SelectItem>
+                                            <SelectItem value="stripe">stripe</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </FormField>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                <div class="lg:col-span-4 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Customer Information</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Select
+                                :model-value="newPayment.user_id ? String(newPayment.user_id) : 'none'"
+                                @update:model-value="(v) => (newPayment.user_id = v === 'none' ? '' : v)"
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Search or select a customer" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="none">Guest / None</SelectItem>
+                                    <SelectItem v-for="u in userRows" :key="u.id" :value="String(u.id)">{{ u.name }} ({{ u.email }})</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle class="text-base">Labels</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Input v-model="newPayment.notes" placeholder="Order label or internal note..." />
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
-            <div class="flex justify-end">
-                <Button @click="recordPayment"><Plus class="w-4 h-4 mr-1.5" />Record Payment</Button>
-            </div>
-        </FormSection>
+        </template>
 
         <DataTable
+            v-if="!creatingOrder"
             :rows="paymentsList"
             :columns="orderColumns"
             :get-row-id="(row) => String(row.id)"

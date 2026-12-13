@@ -65,14 +65,15 @@ const TAB_PATHS = {
     'settings-backups': '/admin/settings/backups',
     'ads-slots': '/admin/ad-slots',
     'ads-settings': '/admin/ad-settings',
-    'seo-settings': '/admin/seo-settings',
-    'seo-pages': '/admin/seo-pages',
-    'seo-redirects': '/admin/redirects',
-    'localization-languages': '/admin/languages',
-    'localization-translations': '/admin/translations',
+    'seo-settings': '/admin/seo/settings',
+    'seo-sitemap': '/admin/seo/sitemap',
+    'seo-robots': '/admin/seo/robots',
+    'seo-webmaster': '/admin/seo/webmaster',
+    'seo-redirects': '/admin/seo/redirects',
     'site-doctor': '/admin/site-doctor',
     'system-tools': '/admin/system-tools',
-    'audit-log': '/admin/audit-log',
+    'audit-log': '/admin/logs/audit-log',
+    'email-logs': '/admin/logs/email-logs',
 };
 
 const PATH_TO_TAB = {
@@ -114,13 +115,11 @@ const PATH_TO_TAB = {
     '/admin/content/footer': 'content-footer',
     '/admin/ads/slots': 'ads-slots',
     '/admin/ads/settings': 'ads-settings',
-    '/admin/seo/settings': 'seo-settings',
-    '/admin/seo/pages': 'seo-pages',
-    '/admin/seo/redirects': 'seo-redirects',
-    '/admin/localization/languages': 'localization-languages',
-    '/admin/localization/translations': 'localization-translations',
+    '/admin/seo-settings': 'seo-settings',
+    '/admin/redirects': 'seo-redirects',
     '/admin/system/site-doctor': 'site-doctor',
     '/admin/system/tools': 'system-tools',
+    '/admin/audit-log': 'audit-log',
     '/admin/system/audit-log': 'audit-log',
 };
 
@@ -169,10 +168,10 @@ const handleKeydown = (event) => {
             'ads-slots',
             'ads-settings',
             'seo-settings',
-            'seo-pages',
+            'seo-sitemap',
+            'seo-robots',
+            'seo-webmaster',
             'seo-redirects',
-            'localization-languages',
-            'localization-translations',
         ]);
         if (sectionGroup.value === 'settings' || saveTabs.has(activeTab.value)) {
             event.preventDefault();
@@ -211,6 +210,10 @@ const form = reactive({
     google_client_secret: '',
     github_client_id: props.settings.github_client_id || '',
     github_client_secret: '',
+    facebook_client_id: props.settings.facebook_client_id || '',
+    facebook_client_secret: '',
+    apple_client_id: props.settings.apple_client_id || '',
+    apple_client_secret: '',
     stripe_key: props.settings.stripe_key || '',
     stripe_secret: '',
     stripe_price_pro_monthly: props.settings.stripe_price_pro_monthly || '',
@@ -304,12 +307,16 @@ const form = reactive({
         default_description: props.settings.seo_settings?.default_description || '',
         default_og_image: props.settings.seo_settings?.default_og_image || '',
         sitemap_enabled: Boolean(props.settings.seo_settings?.sitemap_enabled ?? true),
+        sitemap_include_tools: Boolean(props.settings.seo_settings?.sitemap_include_tools ?? true),
+        sitemap_include_blog: Boolean(props.settings.seo_settings?.sitemap_include_blog ?? true),
+        sitemap_include_pages: Boolean(props.settings.seo_settings?.sitemap_include_pages ?? true),
+        sitemap_default_priority: String(props.settings.seo_settings?.sitemap_default_priority ?? '0.8'),
+        sitemap_default_changefreq: props.settings.seo_settings?.sitemap_default_changefreq || 'weekly',
+        sitemap_excluded_paths: props.settings.seo_settings?.sitemap_excluded_paths || '',
         robots_txt: props.settings.seo_settings?.robots_txt || "User-agent: *\nAllow: /\n",
     },
     seo_pages: (props.settings.seo_pages || []).map((p) => ({ ...p })),
     seo_redirects: (props.settings.seo_redirects || []).map((r) => ({ ...r })),
-    languages: (props.settings.languages || []).map((l) => ({ ...l })),
-    translations: JSON.parse(JSON.stringify(props.settings.translations || { en: {} })),
     contact_form: {
         enabled: Boolean(props.settings.contact_form?.enabled ?? true),
         title: props.settings.contact_form?.title || 'Contact Us',
@@ -335,11 +342,9 @@ const form = reactive({
         number_format: props.settings.payment_settings?.number_format || 'comma_dot',
         currency_format: props.settings.payment_settings?.currency_format || 'symbol_before',
         stripe_enabled: Boolean(props.settings.payment_settings?.stripe_enabled ?? true),
-        manual_payments_enabled: Boolean(props.settings.payment_settings?.manual_payments_enabled ?? true),
-        manual_instructions: props.settings.payment_settings?.manual_instructions || '',
         invoice_prefix: props.settings.payment_settings?.invoice_prefix || 'INV-',
         min_receipt_number: Number(props.settings.payment_settings?.min_receipt_number ?? 1),
-        gateway_order: props.settings.payment_settings?.gateway_order || ['stripe', 'manual', 'paypal', 'razorpay'],
+        gateway_order: props.settings.payment_settings?.gateway_order || ['stripe', 'paypal', 'razorpay'],
         gateways: {
             stripe: {
                 mode: props.settings.payment_settings?.gateways?.stripe?.mode || 'live',
@@ -383,8 +388,12 @@ const form = reactive({
         social_login_enabled: Boolean(props.settings.signin_settings?.social_login_enabled ?? true),
         google_enabled: Boolean(props.settings.signin_settings?.google_enabled ?? true),
         github_enabled: Boolean(props.settings.signin_settings?.github_enabled ?? true),
+        facebook_enabled: Boolean(props.settings.signin_settings?.facebook_enabled ?? true),
+        apple_enabled: Boolean(props.settings.signin_settings?.apple_enabled ?? true),
         google_storage: props.settings.signin_settings?.google_storage || 'env',
         github_storage: props.settings.signin_settings?.github_storage || 'env',
+        facebook_storage: props.settings.signin_settings?.facebook_storage || 'env',
+        apple_storage: props.settings.signin_settings?.apple_storage || 'env',
     },
     backup_settings: {
         default_scope: props.settings.backup_settings?.default_scope || 'db',
@@ -463,7 +472,7 @@ const sectionGroup = computed(() => {
     if (tab === 'users') return 'users';
     if (tab.startsWith('content-')) return 'content';
     if (tab.startsWith('settings-')) return 'settings';
-    if (tab.startsWith('ads-') || tab.startsWith('seo-') || tab.startsWith('localization-')) return 'marketing';
+    if (tab.startsWith('ads-') || tab.startsWith('seo-')) return 'marketing';
     return 'system';
 });
 </script>
@@ -472,7 +481,7 @@ const sectionGroup = computed(() => {
     <AdminLayout
         :current-path="currentPath"
         :user="adminUser"
-        :no-padding="sectionGroup === 'settings'"
+        :no-padding="sectionGroup === 'settings' || ['seo-settings', 'seo-robots', 'seo-webmaster'].includes(activeTab)"
         @navigate="handleNavigate"
         @logout="handleLogout"
         @profile="handleNavigate('/profile')"
@@ -536,6 +545,7 @@ const sectionGroup = computed(() => {
             :form="form"
             :saving="saving"
             @save="saveSettings"
+            @select-tab="activeTab = $event"
         />
 
         <SystemSection

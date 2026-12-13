@@ -142,9 +142,9 @@ Route::middleware('auth')->group(function (): void {
 Route::middleware('guest')->group(function (): void {
     Route::post('/login/quick', QuickLoginController::class)->name('login.quick');
     Route::get('/auth/{provider}/redirect', [SocialiteController::class, 'redirect'])
-        ->whereIn('provider', ['google', 'github'])
+        ->whereIn('provider', ['google', 'github', 'facebook', 'apple'])
         ->name('socialite.redirect');
     Route::get('/auth/{provider}/callback', [SocialiteController::class, 'callback'])
-        ->whereIn('provider', ['google', 'github'])
+        ->whereIn('provider', ['google', 'github', 'facebook', 'apple'])
         ->name('socialite.callback');
 });

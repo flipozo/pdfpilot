@@ -9,31 +9,41 @@
     $adsenseId = (! empty($adSettings['enabled'])) ? trim((string) ($adSettings['adsense_publisher_id'] ?? '')) : '';
 
     $seoSettings = array_merge($defaults['seo_settings'], (array) \App\Models\Setting::getValue('seo_settings', []));
+    $appearance = array_merge($defaults['appearance'], (array) \App\Models\Setting::getValue('appearance', []));
     $seoPages = (array) \App\Models\Setting::getValue('seo_pages', $defaults['seo_pages']);
     $currentPath = '/'.ltrim(request()->getPathInfo(), '/');
     $matchedSeo = collect($seoPages)->first(fn ($p) => is_array($p) && ('/'.ltrim((string) ($p['path'] ?? ''), '/')) === $currentPath);
     $metaDescription = (string) ($matchedSeo['description'] ?? $seoSettings['default_description'] ?? '');
     $metaNoindex = ! empty($matchedSeo['noindex']);
-
-    $languages = (array) \App\Models\Setting::getValue('languages', $defaults['languages']);
-    $activeLang = collect($languages)->firstWhere('code', app()->getLocale());
-    $dir = ! empty($activeLang['rtl']) ? 'rtl' : 'ltr';
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ $dir }}" data-type="software">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="ltr" data-type="software">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="page-type" content="software">
         <meta name="site-kind" content="software">
         <title inertia>{{ $matchedSeo['title'] ?? config('app.name', 'PDFTools') }}</title>
-        <link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/graphik">
+        @if (! empty($appearance['favicon_url']))
+            <link rel="icon" href="{{ $appearance['favicon_url'] }}">
+        @endif
         @if ($metaDescription !== '')
             <meta name="description" content="{{ $metaDescription }}">
         @endif
         @if ($metaNoindex)
             <meta name="robots" content="noindex, nofollow">
+        @endif
+        @if (! empty($seoSettings['google_verification']))
+            <meta name="google-site-verification" content="{{ $seoSettings['google_verification'] }}">
+        @endif
+        @if (! empty($seoSettings['bing_verification']))
+            <meta name="msvalidate.01" content="{{ $seoSettings['bing_verification'] }}">
+        @endif
+        @if (! empty($seoSettings['yandex_verification']))
+            <meta name="yandex-verification" content="{{ $seoSettings['yandex_verification'] }}">
+        @endif
+        @if (! empty($seoSettings['pinterest_verification']))
+            <meta name="p:domain_verify" content="{{ $seoSettings['pinterest_verification'] }}">
         @endif
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @inertiaHead

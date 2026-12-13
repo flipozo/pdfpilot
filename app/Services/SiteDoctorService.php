@@ -24,13 +24,13 @@ class SiteDoctorService
         $checks = [];
 
         // 1. PHP & Environment
-        $phpOk = version_compare(PHP_VERSION, '8.3.0', '>=');
+        $phpOk = version_compare(PHP_VERSION, '8.4.0', '>=');
         $checks[] = [
             'id' => 'php_version',
             'category' => 'Environment',
             'label' => 'PHP Version',
             'status' => $phpOk ? 'pass' : 'fail',
-            'detail' => 'PHP '.PHP_VERSION.' (8.3+ required)',
+            'detail' => 'PHP '.PHP_VERSION.' (8.4+ required)',
         ];
 
         $checks[] = [
