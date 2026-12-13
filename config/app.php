@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'PDFPilot'),
 
     'version' => env('APP_VERSION', '0.0.1'),
 
