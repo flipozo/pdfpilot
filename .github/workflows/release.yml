@@ -40,32 +40,39 @@ jobs:
           npm ci
           npm run build
 
-      - name: Package release ZIP
+      - name: Package release ZIPs
         run: |
           TAG_NAME="${GITHUB_REF_NAME:-dev}"
           ZIP_NAME="pdfpilot-${TAG_NAME}.zip"
-          zip -r "$ZIP_NAME" . \
-            -x ".git/*" \
-            -x ".github/*" \
-            -x ".claude/*" \
-            -x ".agents/*" \
-            -x ".ai/*" \
-            -x ".cursor/*" \
-            -x ".vscode/*" \
-            -x "node_modules/*" \
-            -x ".env" \
-            -x ".env.*" \
-            -x "storage/logs/*" \
-            -x "storage/framework/cache/data/*" \
-            -x "storage/framework/sessions/*" \
-            -x "storage/framework/views/*" \
-            -x "database/*.sqlite" \
+          ZIP_NO_VENDOR="pdfpilot-${TAG_NAME}-no-vendor.zip"
+          COMMON_EXCLUDES=(
+            -x ".git/*"
+            -x ".github/*"
+            -x ".claude/*"
+            -x ".agents/*"
+            -x ".ai/*"
+            -x ".cursor/*"
+            -x ".vscode/*"
+            -x "node_modules/*"
+            -x ".env"
+            -x ".env.*"
+            -x "storage/logs/*"
+            -x "storage/framework/cache/data/*"
+            -x "storage/framework/sessions/*"
+            -x "storage/framework/views/*"
+            -x "database/*.sqlite"
             -x "tests/*"
+          )
+          zip -r "$ZIP_NAME" . "${COMMON_EXCLUDES[@]}"
+          zip -r "$ZIP_NO_VENDOR" . "${COMMON_EXCLUDES[@]}" -x "vendor/*" -x "$ZIP_NAME"
           echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
+          echo "ZIP_NO_VENDOR=$ZIP_NO_VENDOR" >> $GITHUB_ENV
 
-      - name: Create GitHub Release with ZIP
+      - name: Create GitHub Release with ZIPs
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.ZIP_NAME }}
+          files: |
+            ${{ env.ZIP_NAME }}
+            ${{ env.ZIP_NO_VENDOR }}
           generate_release_notes: true
