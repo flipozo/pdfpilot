@@ -6,12 +6,12 @@ import {
     LayoutBuilderView,
     useToast,
 } from '@flipozo/admin-ui';
-import { apiRequest } from '../api';
 
 const props = defineProps({
     activeTab: { type: String, required: true },
     form: { type: Object, required: true },
 });
+const emit = defineEmits(['save']);
 
 const toast = useToast();
 
@@ -64,12 +64,11 @@ const persistBuilderAfterSave = (event) => {
         return;
     }
 
-    window.setTimeout(async () => {
+    window.setTimeout(() => {
         try {
             const layouts = JSON.parse(window.localStorage.getItem(builder.config.storageKey) || '[]');
-            await apiRequest('/admin/settings', 'PATCH', { [builder.settingKey]: layouts });
             props.form[builder.settingKey] = layouts;
-            toast.success(`${builder.kind} layouts saved`);
+            emit('save');
         } catch (error) {
             toast.error(`Failed to save ${builder.kind.toLowerCase()} layouts`, error.message || 'Could not save the layout data.');
         }

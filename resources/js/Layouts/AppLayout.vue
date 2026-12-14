@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronDown, Menu, X } from '@lucide/vue';
+import BuilderLayoutRenderer from '../Components/BuilderLayoutRenderer.vue';
 
 const page = usePage();
 const user = computed(() => page.props.auth?.user ?? null);
@@ -10,6 +11,39 @@ const cookieConsent = computed(() => page.props.siteSettings?.cookie_consent ?? 
 const announcementBar = computed(() => page.props.siteSettings?.announcement_bar ?? {});
 const headerSettings = computed(() => page.props.siteSettings?.header_settings ?? {});
 const footerSettings = computed(() => page.props.siteSettings?.footer_settings ?? {});
+const headerBuilderLayout = computed(() => {
+    const layouts = page.props.siteSettings?.header_layouts ?? [];
+    return layouts.find((layout) => layout.isDefault) || layouts[0] || null;
+});
+const footerBuilderLayout = computed(() => {
+    const layouts = page.props.siteSettings?.footer_layouts ?? [];
+    return layouts.find((layout) => layout.isDefault) || layouts[0] || null;
+});
+const builderHeaderLinks = computed(() => {
+    const mobileRows = headerBuilderLayout.value?.devices?.mobile || [];
+    const rows = mobileRows.length > 0 ? mobileRows : (headerBuilderLayout.value?.devices?.desktop || []);
+    return rows.flatMap((row) => Object.values(row.columns || {}).flat())
+        .filter((element) => ['main-menu', 'menu'].includes(element.type))
+        .flatMap((element) => String(element.settings?.label || '').split(',').map((label) => label.trim()).filter(Boolean));
+});
+const builderHeaderPathByLabel = {
+    'all pdf tools': '/',
+    about: '/about',
+    'about us': '/about',
+    blog: '/blog',
+    contact: '/contact',
+    faq: '/faq',
+    home: '/',
+    'merge pdf': '/tools/merge-pdf',
+    pricing: '/pricing',
+    privacy: '/privacy',
+    'privacy policy': '/privacy',
+    'scan to pdf': '/tools/scan-to-pdf',
+    'split pdf': '/tools/split-pdf',
+    terms: '/terms',
+    tools: '/',
+};
+const builderHeaderHref = (label) => builderHeaderPathByLabel[String(label || '').toLowerCase()] || '/';
 const ads = computed(() => page.props.siteSettings?.ads ?? { enabled: false, slots: [] });
 const localization = computed(() => page.props.siteSettings?.localization ?? { locale: 'en', languages: [], translations: {} });
 const mobileOpen = ref(false);
@@ -132,7 +166,16 @@ const respondConsent = (choice) => {
             </button>
         </div>
 
-        <header :class="['border-b border-[#e6e6ee] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]', headerSettings.sticky !== false ? 'sticky top-0 z-30' : '']">
+        <BuilderLayoutRenderer
+            v-if="headerBuilderLayout"
+            kind="header"
+            :layout="headerBuilderLayout"
+            :appearance="appearance"
+            :user="user"
+            @toggle-menu="mobileOpen = !mobileOpen"
+        />
+
+        <header v-else :class="['border-b border-[#e6e6ee] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.03)]', headerSettings.sticky !== false ? 'sticky top-0 z-30' : '']">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
                 <div class="flex items-center gap-6">
                     <Link href="/" class="flex items-center gap-2 font-bold text-xl tracking-tight text-[#33333b] min-h-[44px]">
@@ -301,6 +344,13 @@ const respondConsent = (choice) => {
             </div>
         </header>
 
+        <div v-if="headerBuilderLayout && mobileOpen" class="space-y-1 border-b border-[#e6e6ee] bg-white px-4 py-3 text-sm lg:hidden">
+            <Link v-for="label in builderHeaderLinks" :key="label" :href="builderHeaderHref(label)" class="block rounded-lg px-3 py-2.5 font-medium hover:bg-slate-50" @click="mobileOpen = false">
+                {{ label }}
+            </Link>
+            <Link v-if="appearance.show_pricing !== false" href="/pricing" class="block rounded-lg px-3 py-2.5 hover:bg-slate-50" @click="mobileOpen = false">{{ t('nav.pricing', 'Pricing') }}</Link>
+        </div>
+
         <div v-for="slot in slotsFor('header')" :key="slot.id" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4" v-html="slot.code" />
 
         <main id="main-content" class="flex-1">
@@ -309,7 +359,15 @@ const respondConsent = (choice) => {
 
         <div v-for="slot in slotsFor('footer')" :key="slot.id" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-4" v-html="slot.code" />
 
-        <footer class="border-t border-[#e6e6ee] bg-white pt-12 pb-8 text-sm text-[#707078]">
+        <BuilderLayoutRenderer
+            v-if="footerBuilderLayout"
+            kind="footer"
+            :layout="footerBuilderLayout"
+            :appearance="appearance"
+            :user="user"
+        />
+
+        <footer v-else class="border-t border-[#e6e6ee] bg-white pt-12 pb-8 text-sm text-[#707078]">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
                     <div class="col-span-2 md:col-span-1 space-y-3">

@@ -17,11 +17,7 @@ import {
     SelectItem,
     SelectTrigger,
     SelectValue,
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
+    SettingsLayout,
     SortableList,
     StatusBadge,
     Switch,
@@ -463,53 +459,6 @@ const settingsNavItems = [
     { id: 'settings-analytics', label: 'Analytics & custom code', icon: BarChart3 },
 ];
 
-const mobileMenuOpen = ref(false);
-const openGroups = ref(['settings-site-group', 'settings-email-group']);
-
-const isItemActive = (item) => {
-    if (item.id === props.activeTab) {
-        return true;
-    }
-    return Boolean(item.children?.some((child) => child.id === props.activeTab));
-};
-
-const isGroupOpen = (item) => openGroups.value.includes(item.id);
-
-const toggleGroup = (id) => {
-    openGroups.value = openGroups.value.includes(id)
-        ? openGroups.value.filter((groupId) => groupId !== id)
-        : [...openGroups.value, id];
-};
-
-const selectSettingsTab = (id) => {
-    emit('update:activeTab', id);
-    mobileMenuOpen.value = false;
-};
-
-watch(
-    () => props.activeTab,
-    (tab) => {
-        for (const item of settingsNavItems) {
-            if (item.children?.some((child) => child.id === tab) && !openGroups.value.includes(item.id)) {
-                openGroups.value = [...openGroups.value, item.id];
-            }
-        }
-    },
-    { immediate: true },
-);
-
-const activeSettingsLabel = computed(() => {
-    for (const item of settingsNavItems) {
-        if (item.id === props.activeTab) {
-            return item.label;
-        }
-        const child = item.children?.find((c) => c.id === props.activeTab);
-        if (child) {
-            return child.label;
-        }
-    }
-    return 'Settings';
-});
 
 const sendTestEmail = async () => {
     sendingTestEmail.value = true;
@@ -527,175 +476,18 @@ const sendTestEmail = async () => {
 </script>
 
 <template>
-    <div class="flex h-full w-full overflow-hidden">
-        <aside
-            aria-label="Settings sections"
-            class="hidden h-full w-[260px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground select-none md:flex"
-        >
-            <div class="shrink-0 border-b border-sidebar-border/70 px-4 py-3">
-                <div class="flex h-7 items-center gap-2.5 px-1.5 text-foreground">
-                    <PanelLeft class="h-5 w-5 shrink-0" aria-hidden="true" />
-                    <h2 class="text-base font-medium">Settings</h2>
-                </div>
-            </div>
-            <nav class="flex-1 space-y-1.5 overflow-y-auto p-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cfd4dc] [&::-webkit-scrollbar-button]:hidden">
-                <template v-for="item in settingsNavItems" :key="item.id">
-                    <div v-if="item.children?.length">
-                        <button
-                            type="button"
-                            :aria-expanded="isGroupOpen(item)"
-                            class="group flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors"
-                            :class="isItemActive(item) ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
-                            @click="toggleGroup(item.id)"
-                        >
-                            <div class="flex min-w-0 items-center gap-2.5">
-                                <component
-                                    :is="item.icon"
-                                    class="h-4 w-4 shrink-0 transition-colors"
-                                    :class="isItemActive(item) ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'"
-                                    aria-hidden="true"
-                                />
-                                <span class="truncate leading-tight">{{ item.label }}</span>
-                            </div>
-                            <ChevronRight
-                                class="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200"
-                                :class="{ 'rotate-90': isGroupOpen(item) }"
-                                aria-hidden="true"
-                            />
-                        </button>
-                        <div v-if="isGroupOpen(item)" class="mt-1.5 ml-4 border-l border-sidebar-border pl-3">
-                            <ul class="space-y-1">
-                                <li v-for="child in item.children" :key="child.id" class="relative">
-                                    <span
-                                        v-if="activeTab === child.id"
-                                        class="absolute -left-[13px] top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-full bg-sidebar-primary"
-                                        aria-hidden="true"
-                                    />
-                                    <button
-                                        type="button"
-                                        :aria-current="activeTab === child.id ? 'page' : undefined"
-                                        class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium transition-colors"
-                                        :class="activeTab === child.id ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
-                                        @click="selectSettingsTab(child.id)"
-                                    >
-                                        <span class="truncate">{{ child.label }}</span>
-                                    </button>
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-                    <button
-                        v-else
-                        type="button"
-                        :aria-current="activeTab === item.id ? 'page' : undefined"
-                        class="group flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors"
-                        :class="activeTab === item.id ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
-                        @click="selectSettingsTab(item.id)"
-                    >
-                        <div class="flex min-w-0 items-center gap-2.5">
-                            <component
-                                :is="item.icon"
-                                class="h-4 w-4 shrink-0 transition-colors"
-                                :class="activeTab === item.id ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'"
-                                aria-hidden="true"
-                            />
-                            <div class="min-w-0 flex-1">
-                                <span class="block truncate leading-tight">{{ item.label }}</span>
-                            </div>
-                        </div>
-                        <ChevronRight
-                            v-if="activeTab === item.id"
-                            class="ml-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                    </button>
-                </template>
-            </nav>
-        </aside>
-
-        <Sheet :open="mobileMenuOpen" @update:open="mobileMenuOpen = $event">
-            <SheetContent side="left" class="w-[260px] bg-sidebar p-0 text-sidebar-foreground">
-                <SheetTitle class="sr-only">Settings</SheetTitle>
-                <SheetDescription class="sr-only">Settings navigation sections</SheetDescription>
-                <div class="border-b border-sidebar-border/70 px-4 py-3">
-                    <div class="flex h-7 items-center gap-2.5 px-1.5 text-foreground">
-                        <PanelLeft class="h-5 w-5 shrink-0" aria-hidden="true" />
-                        <span class="text-base font-medium">Settings</span>
-                    </div>
-                </div>
-                <nav class="flex-1 space-y-1.5 overflow-y-auto p-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cfd4dc] [&::-webkit-scrollbar-button]:hidden">
-                    <template v-for="item in settingsNavItems" :key="item.id">
-                        <div v-if="item.children?.length">
-                            <button
-                                type="button"
-                                :aria-expanded="isGroupOpen(item)"
-                                class="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors"
-                                :class="isItemActive(item) ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
-                                @click="toggleGroup(item.id)"
-                            >
-                                <div class="flex min-w-0 items-center gap-2.5">
-                                    <component :is="item.icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                                    <span class="truncate leading-tight">{{ item.label }}</span>
-                                </div>
-                                <ChevronRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200" :class="{ 'rotate-90': isGroupOpen(item) }" aria-hidden="true" />
-                            </button>
-                            <div v-if="isGroupOpen(item)" class="mt-1.5 ml-4 border-l border-sidebar-border pl-3">
-                                <ul class="space-y-1">
-                                    <li v-for="child in item.children" :key="child.id" class="relative">
-                                        <button
-                                            type="button"
-                                            class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium transition-colors"
-                                            :class="activeTab === child.id ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
-                                            @click="selectSettingsTab(child.id)"
-                                        >
-                                            <span class="truncate">{{ child.label }}</span>
-                                        </button>
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-                        <button
-                            v-else
-                            type="button"
-                            class="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium transition-colors"
-                            :class="activeTab === item.id ? 'bg-sidebar-accent font-semibold text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'"
-                            @click="selectSettingsTab(item.id)"
-                        >
-                            <div class="flex min-w-0 items-center gap-2.5">
-                                <component :is="item.icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                                <span class="truncate leading-tight">{{ item.label }}</span>
-                            </div>
-                            <ChevronRight v-if="activeTab === item.id" class="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                        </button>
-                    </template>
-                </nav>
-            </SheetContent>
-        </Sheet>
-
-        <div class="flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-background">
-            <div class="flex min-h-[53px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-2 sm:px-6">
-                <div class="flex min-w-0 items-center gap-3">
-                    <button
-                        type="button"
-                        aria-label="Open settings menu"
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted md:hidden cursor-pointer"
-                        @click="mobileMenuOpen = true"
-                    >
-                        <PanelLeft class="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <div class="min-w-0">
-                        <h1 class="truncate text-sm font-semibold text-title">{{ activeSettingsLabel }}</h1>
-                    </div>
-                </div>
-                <div class="flex shrink-0 items-center gap-2">
-                    <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
-                        {{ saving ? 'Saving...' : 'Save Settings' }}
-                    </Button>
-                </div>
-            </div>
-
-            <div class="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 [scrollbar-gutter:stable]">
-                <div class="mx-auto w-full max-w-4xl space-y-6">
+    <SettingsLayout
+        title="Settings"
+        :items="settingsNavItems"
+        :model-value="activeTab"
+        @update:model-value="(id) => emit('navigate', id)"
+    >
+        <template #actions>
+            <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
+                {{ saving ? 'Saving...' : 'Save Settings' }}
+            </Button>
+        </template>
+        <div class="space-y-6">
 
         <!-- Settings: General -->
         <div v-if="activeTab === 'settings-general'" class="space-y-6">
@@ -2354,8 +2146,6 @@ const sendTestEmail = async () => {
                 </div>
             </FormSection>
         </div>
-                </div>
-            </div>
         </div>
-    </div>
+    </SettingsLayout>
 </template>

@@ -63,6 +63,8 @@ class HandleInertiaRequests extends Middleware
                     'links' => [],
                 ], (array) Setting::getValue('header_settings', [])),
                 'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
+                'header_layouts' => (array) Setting::getValue('header_layouts', []),
+                'footer_layouts' => (array) Setting::getValue('footer_layouts', []),
                 'ads' => [
                     'enabled' => ! empty($adSettings['enabled']) && ! $hideAds,
                     'slots' => $adSlots,

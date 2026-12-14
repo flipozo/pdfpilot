@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\BlogTag;
+use App\Models\BlogTag;
 use App\Models\ContactMessage;
 use App\Models\Faq;
 use App\Models\Page;
@@ -113,6 +114,51 @@ class ContentAdminController extends Controller
         $slug = $category->slug;
         $category->delete();
         activity('admin')->causedBy($request->user())->withProperties(['target' => $slug])->log('content.category_deleted');
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function storeTag(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'slug' => ['nullable', 'string', 'max:120', Rule::unique('blog_tags', 'slug')],
+            'description' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $tag = BlogTag::query()->create([
+            'name' => $validated['name'],
+            'slug' => Str::slug(($validated['slug'] ?? null) ?: $validated['name']),
+            'description' => $validated['description'] ?? null,
+        ]);
+
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $tag->slug])->log('content.tag_created');
+
+        return response()->json(['ok' => true, 'tag' => $tag], 201);
+    }
+
+    public function updateTag(Request $request, BlogTag $tag): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'slug' => ['required', 'string', 'max:120', Rule::unique('blog_tags', 'slug')->ignore($tag->id)],
+            'description' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $tag->update([
+            'name' => $validated['name'],
+            'slug' => Str::slug($validated['slug']),
+            'description' => $validated['description'] ?? null,
+        ]);
+
+        return response()->json(['ok' => true, 'tag' => $tag->fresh()]);
+    }
+
+    public function destroyTag(Request $request, BlogTag $tag): JsonResponse
+    {
+        $slug = $tag->slug;
+        $tag->delete();
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $slug])->log('content.tag_deleted');
 
         return response()->json(['ok' => true]);
     }

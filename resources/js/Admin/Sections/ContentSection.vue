@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue';
+import { computed, defineAsyncComponent, reactive, ref } from 'vue';
 import {
     Badge,
     ActionMenu,
@@ -27,8 +27,9 @@ import {
 import { Copy, ExternalLink, File, Pencil, Plus, Save, Trash2 } from '@lucide/vue';
 import PageFormPage from './PageFormPage.vue';
 import PostFormPage from './PostFormPage.vue';
-import ThemeBuilderSection from './ThemeBuilderSection.vue';
 import { apiRequest, getXsrfToken } from '../api';
+
+const ThemeBuilderSection = defineAsyncComponent(() => import('./ThemeBuilderSection.vue'));
 
 const props = defineProps({
     activeTab: { type: String, required: true },
@@ -983,5 +984,5 @@ const categoryColumns = [
         </FormSection>
     </div>
 
-    <ThemeBuilderSection v-if="activeTab === 'content-header-builder' || activeTab === 'content-footer-builder'" :active-tab="activeTab" :form="form" />
+    <ThemeBuilderSection v-if="activeTab === 'content-header-builder' || activeTab === 'content-footer-builder'" :active-tab="activeTab" :form="form" @save="emit('save')" />
 </template>

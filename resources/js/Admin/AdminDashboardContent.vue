@@ -460,6 +460,13 @@ const handleLogout = async () => {
 const saveSettings = async () => {
     saving.value = true;
     try {
+        if (activeTab.value === 'content-header-builder') {
+            form.header_layouts = JSON.parse(window.localStorage.getItem('pdfpilot-header-layout-builder') || '[]');
+        }
+        if (activeTab.value === 'content-footer-builder') {
+            form.footer_layouts = JSON.parse(window.localStorage.getItem('pdfpilot-footer-layout-builder') || '[]');
+        }
+
         const res = await apiRequest('/admin/settings', 'PATCH', {
             ...form,
             max_file_size_mb: Number(form.max_file_size_mb),

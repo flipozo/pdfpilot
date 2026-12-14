@@ -133,7 +133,7 @@ const adminConfig = computed(() => ({
             section: 'Content',
             children: [
                 { id: 'content-header-builder', label: 'Header Builder', href: '/admin/header-builder' },
-                { id: 'content-footer-builder', label: 'Footer', href: '/admin/footer' },
+                { id: 'content-footer-builder', label: 'Footer Builder', href: '/admin/footer' },
             ],
         },
         { id: 'ads-settings', label: 'Ad settings', href: '/admin/ad-settings', icon: SlidersHorizontal, section: 'Ads' },

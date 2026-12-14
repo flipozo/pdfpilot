@@ -98,6 +98,10 @@ Route::middleware('auth')->group(function (): void {
             Route::patch('/blog-tags/{tag}', [ContentAdminController::class, 'updateTag'])->name('tags.update');
             Route::delete('/blog-tags/{tag}', [ContentAdminController::class, 'destroyTag'])->name('tags.destroy');
 
+            Route::post('/blog-tags', [ContentAdminController::class, 'storeTag'])->name('tags.store');
+            Route::patch('/blog-tags/{tag}', [ContentAdminController::class, 'updateTag'])->name('tags.update');
+            Route::delete('/blog-tags/{tag}', [ContentAdminController::class, 'destroyTag'])->name('tags.destroy');
+
             Route::post('/blog-posts', [ContentAdminController::class, 'storePost'])->name('posts.store');
             Route::patch('/blog-posts/{post}', [ContentAdminController::class, 'updatePost'])->name('posts.update');
             Route::delete('/blog-posts/{post}', [ContentAdminController::class, 'destroyPost'])->name('posts.destroy');
