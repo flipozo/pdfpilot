@@ -15,7 +15,7 @@ const installing = ref(false);
 const installError = ref(null);
 
 const form = reactive({
-    app_name: props.defaults.app_name || 'PDFTools',
+    app_name: props.defaults.app_name || 'PDFPilot',
     app_url: props.defaults.app_url || window.location.origin,
     hosting_mode: props.defaults.hosting_mode || 'shared',
     db_connection: props.defaults.db_connection || 'mysql',

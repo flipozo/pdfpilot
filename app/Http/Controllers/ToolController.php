@@ -6,8 +6,8 @@ use App\Http\Requests\StoreToolJobRequest;
 use App\Jobs\ProcessToolJob;
 use App\Models\ToolJob;
 use App\Services\QuotaService;
-use App\Services\ToolAvailability;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
@@ -17,24 +17,19 @@ use Inertia\Response;
 
 class ToolController extends Controller
 {
-    public function show(string $slug, ToolAvailability $availability): Response
+    public function show(Request $request, string $slug): Response
     {
-        $tool = config("pdftools.tools.{$slug}");
-        if (! is_array($tool) || ! $availability->isEnabled($slug, $tool)) {
-            abort(404);
-        }
-
-        $effective = $availability->applyOverrides($slug, $tool);
+        $tool = $request->attributes->get('tool_config');
 
         return Inertia::render('Tools/Show', [
             'tool' => [
                 'slug' => $slug,
-                'name' => $effective['name'],
-                'category' => $effective['category'],
-                'description' => $effective['description'],
+                'name' => $tool['name'],
+                'category' => $tool['category'],
+                'description' => $tool['description'],
                 'notice' => $tool['notice'] ?? null,
-                'icon' => $effective['icon'],
-                'tier' => $effective['tier'],
+                'icon' => $tool['icon'],
+                'tier' => $tool['tier'],
                 'accepted_mimes' => $tool['accepted_mimes'] ?? [],
                 'min_files' => (int) ($tool['min_files'] ?? 1),
                 'max_files' => (int) ($tool['max_files'] ?? 10),

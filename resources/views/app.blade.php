@@ -23,7 +23,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="page-type" content="software">
         <meta name="site-kind" content="software">
-        <title inertia>{{ $matchedSeo['title'] ?? config('app.name', 'PDFTools') }}</title>
+        <meta name="application-name" content="{{ $appearance['brand_name'] }}">
+        <title inertia>{{ $matchedSeo['title'] ?? $appearance['brand_name'] }}</title>
         @if (! empty($appearance['favicon_url']))
             <link rel="icon" href="{{ $appearance['favicon_url'] }}">
         @endif

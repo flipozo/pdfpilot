@@ -2,23 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\ToolAvailability;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ScanToPdfController extends Controller
 {
-    public function show(ToolAvailability $availability): Response
+    public function show(Request $request): Response
     {
-        $tool = config('pdftools.tools.scan-to-pdf');
-
-        abort_unless(is_array($tool), 404);
-        $tool = array_replace($tool, $availability->applyOverrides('scan-to-pdf', $tool));
-        abort_unless($tool['enabled'], 404);
+        $tool = $request->attributes->get('tool_config');
 
         return Inertia::render('ScanToPdf', [
             'tool' => [
-                'slug' => 'scan-to-pdf',
+                'slug' => $tool['slug'],
                 'name' => $tool['name'],
                 'description' => $tool['description'],
                 'tier' => $tool['tier'] ?? 'free',

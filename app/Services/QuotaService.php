@@ -10,7 +10,7 @@ class QuotaService
     public function __construct(protected PlanResolver $planResolver) {}
 
     /**
-     * Check whether the user or guest can run the given tool.
+     * Check the plan without consuming or querying job quotas.
      *
      * @return array{
      *     allowed: bool,
@@ -21,7 +21,7 @@ class QuotaService
      *     limits: array<string, mixed>
      * }
      */
-    public function check(string $toolTier, ?User $user, ?string $guestHash): array
+    public function checkTier(string $toolTier, ?User $user): array
     {
         $plan = $this->planResolver->resolve($user);
         $limits = $this->planResolver->limits($plan);
@@ -37,6 +37,28 @@ class QuotaService
             ];
         }
 
+        return [
+            'allowed' => true,
+            'status' => 200,
+            'reason' => null,
+            'message' => null,
+            'plan' => $plan,
+            'limits' => $limits,
+        ];
+    }
+
+    /**
+     * @return array{allowed: bool, status: int, reason: string|null, message: string|null, plan: string, limits: array<string, mixed>}
+     */
+    public function check(string $toolTier, ?User $user, ?string $guestHash): array
+    {
+        $access = $this->checkTier($toolTier, $user);
+        if (! $access['allowed']) {
+            return $access;
+        }
+
+        $plan = $access['plan'];
+        $limits = $access['limits'];
         if ($this->jobsToday($user, $guestHash) >= $limits['jobs_per_day']) {
             return [
                 'allowed' => false,
@@ -59,14 +81,7 @@ class QuotaService
             ];
         }
 
-        return [
-            'allowed' => true,
-            'status' => 200,
-            'reason' => null,
-            'message' => null,
-            'plan' => $plan,
-            'limits' => $limits,
-        ];
+        return $access;
     }
 
     public function jobsToday(?User $user, ?string $guestHash): int

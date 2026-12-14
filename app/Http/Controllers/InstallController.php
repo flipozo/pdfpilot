@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Setting;
 use App\Services\InstallerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ class InstallController extends Controller
         return Inertia::render('Install/Index', [
             'requirements' => $installer->requirements(),
             'defaults' => [
-                'app_name' => config('app.name', 'PDFTools'),
+                'app_name' => Setting::defaults()['appearance']['brand_name'],
                 'app_url' => $request->getSchemeAndHttpHost(),
                 'hosting_mode' => 'shared',
                 'db_connection' => 'mysql',

@@ -68,12 +68,15 @@ class AdminDashboardTest extends TestCase
             'devices' => ['desktop' => [$row], 'mobile' => [$row]],
         ];
 
-        $this->actingAs($admin)->patchJson('/admin/theme-builder/header', ['layouts' => [$header]])
+        $draft = array_replace($header, ['id' => 'draft', 'isDefault' => false]);
+        $this->actingAs($admin)->patchJson('/admin/theme-builder/header', ['layouts' => [$draft, $header]])
             ->assertOk()->assertJson(['ok' => true]);
 
-        $this->assertSame([$header], Setting::getValue('header_layouts'));
+        $this->assertSame([$draft, $header], Setting::getValue('header_layouts'));
         $this->assertSame([['id' => 'original']], Setting::getValue('footer_layouts'));
         $this->get('/')->assertInertia(fn ($page) => $page
+            ->has('siteSettings.header_layouts', 1)
+            ->where('siteSettings.header_layouts.0.id', 'custom')
             ->where('siteSettings.header_layouts.0.devices.desktop.0.visibleDesktop', false)
             ->where('siteSettings.header_layouts.0.devices.mobile.0.visibleMobile', true));
     }

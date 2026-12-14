@@ -15,7 +15,7 @@ const props = defineProps({
 const page = usePage();
 const isHeader = computed(() => props.kind === 'header');
 const nav = computed(() => navigation(page.props.siteSettings, props.user, isHeader.value));
-const mobileOpen = ref(false);
+const mobileOpen = ref(null);
 const announcementDismissed = ref(false);
 const query = ref('');
 const matches = computed(() => query.value.trim()
@@ -42,14 +42,15 @@ const rows = computed(() => ['desktop', 'mobile'].flatMap((device) =>
 
 const drawerLinks = computed(() => {
     const links = [];
-    const seen = new Set(rows.value.filter((row) => row.device === 'mobile')
+    const mobileRows = rows.value.filter((row) => row.device === 'mobile');
+    const seen = new Set(mobileRows
         .flatMap((row) => row.columns.flatMap((column) => column.elements.flatMap((element) => element.links)))
         .map((item) => item.href || item.label));
-    for (const row of rows.value) {
-        if (row.device !== 'desktop' || row.id === 'announcement') continue;
-        for (const element of row.columns.flatMap((column) => column.elements)) {
+    for (const row of props.layout.devices.desktop) {
+        if (row.id === 'announcement' || !mobileRows.some((mobile) => mobile.id === row.id)) continue;
+        for (const element of Object.values(row.columns).flat()) {
             if (!['main-menu', 'menu', 'account', 'button'].includes(element.type)) continue;
-            for (const item of element.links) {
+            for (const item of nav.value.items(element)) {
                 const key = item.href || item.label;
                 if (!seen.has(key)) links.push(item);
                 seen.add(key);
@@ -70,7 +71,7 @@ const grid = (count) => ({
 }[count] || 'grid-cols-1');
 
 watch(() => page.url, () => {
-    mobileOpen.value = false;
+    mobileOpen.value = null;
     query.value = '';
 });
 </script>
@@ -86,7 +87,7 @@ watch(() => page.url, () => {
             layout.settings.boxed && 'mx-auto max-w-7xl rounded-lg',
         ]"
         :style="{ '--color-accent': appearance.primary_color || '#e5322d' }"
-        @keydown.esc="mobileOpen = false"
+        @keydown.esc="mobileOpen = null"
     >
         <section
             v-for="row in rows"
@@ -149,10 +150,10 @@ watch(() => page.url, () => {
                         <button
                             v-else-if="element.type === 'mobile-menu' && drawerLinks.length"
                             type="button"
-                            :aria-expanded="mobileOpen"
+                            :aria-expanded="mobileOpen === row.device"
                             :aria-label="element.settings.label || 'Menu'"
                             class="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-border-subtle px-2"
-                            @click="mobileOpen = !mobileOpen"
+                            @click="mobileOpen = mobileOpen === row.device ? null : row.device"
                         >
                             <X v-if="mobileOpen" class="size-5" />
                             <Menu v-else class="size-5" />
@@ -191,8 +192,8 @@ watch(() => page.url, () => {
                 </button>
             </div>
         </section>
-        <nav v-if="isHeader && mobileOpen" class="max-h-[75vh] overflow-y-auto border-b border-border-subtle bg-white px-4 py-3 text-sm xl:hidden" aria-label="Mobile navigation">
-            <BuilderMenu :items="drawerLinks" stacked @navigate="mobileOpen = false" />
+        <nav v-if="isHeader && mobileOpen" :class="mobileOpen === 'mobile' ? 'xl:hidden' : 'hidden xl:block'" class="max-h-[75vh] overflow-y-auto border-b border-border-subtle bg-white px-4 py-3 text-sm" aria-label="Mobile navigation">
+            <BuilderMenu :items="drawerLinks" stacked @navigate="mobileOpen = null" />
         </nav>
     </component>
 </template>

@@ -16,6 +16,7 @@ use App\Http\Controllers\QuickLoginController;
 use App\Http\Controllers\ScanToPdfController;
 use App\Http\Controllers\SocialiteController;
 use App\Http\Controllers\ToolController;
+use App\Http\Middleware\EnsureToolAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/install', [InstallController::class, 'index'])->name('install.index');
@@ -29,11 +30,14 @@ Route::post('/locale/{code}', [PublicMetaController::class, 'switchLocale'])->na
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
-Route::get('/tools/scan-to-pdf', [ScanToPdfController::class, 'show'])->name('tools.scan');
-Route::get('/tools/{slug}', [ToolController::class, 'show'])->name('tools.show');
-Route::post('/tools/{slug}', [ToolController::class, 'store'])
-    ->middleware('throttle:20,1')
-    ->name('tools.store');
+Route::middleware(EnsureToolAccess::class)->group(function (): void {
+    Route::get('/tools/scan-to-pdf', [ScanToPdfController::class, 'show'])
+        ->defaults('slug', 'scan-to-pdf')->name('tools.scan');
+    Route::get('/tools/{slug}', [ToolController::class, 'show'])->name('tools.show');
+    Route::post('/tools/{slug}', [ToolController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('tools.store');
+});
 
 Route::get('/jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
 Route::get('/jobs/{job}/status', [JobController::class, 'status'])->name('jobs.status');

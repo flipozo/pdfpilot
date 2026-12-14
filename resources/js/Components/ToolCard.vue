@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import ToolLink from './ToolLink.vue';
 import {
     AlignLeft,
     Camera,
@@ -86,10 +86,7 @@ const ICON_MAP = {
 
 const props = defineProps({
     tool: { type: Object, required: true },
-    userPlan: { type: String, default: 'guest' },
 });
-
-const emit = defineEmits(['upgrade-required']);
 
 const isImageIcon = computed(() => {
     const icon = props.tool.icon || '';
@@ -109,26 +106,12 @@ const categoryColorClass = computed(() => {
     };
     return map[props.tool.category] || 'bg-[#e5322d] text-white';
 });
-
-const isLocked = computed(() => props.tool.tier === 'pro' && props.userPlan !== 'pro');
-
-const handleClick = (event) => {
-    if (!props.tool.enabled) {
-        event.preventDefault();
-        return;
-    }
-    if (isLocked.value) {
-        event.preventDefault();
-        emit('upgrade-required', props.tool);
-    }
-};
 </script>
 
 <template>
-    <Link
-        :href="tool.enabled ? `/tools/${tool.slug}` : '#'"
-        @click="handleClick"
-        :aria-disabled="!tool.enabled"
+    <ToolLink
+        :tool="tool"
+        :href="`/tools/${tool.slug}`"
         :class="[
             'group flex flex-col justify-between rounded-lg border p-5 focus:outline-none focus:ring-2 focus:ring-[#e5322d]',
             tool.enabled
@@ -166,5 +149,5 @@ const handleClick = (event) => {
                 {{ tool.description }}
             </p>
         </div>
-    </Link>
+    </ToolLink>
 </template>

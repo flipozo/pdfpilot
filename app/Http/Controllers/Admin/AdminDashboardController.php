@@ -138,8 +138,6 @@ class AdminDashboardController extends Controller
             'mailing_settings' => array_merge($defaults['mailing_settings'], (array) Setting::getValue('mailing_settings', [])),
             'email_reminders' => array_merge($defaults['email_reminders'], (array) Setting::getValue('email_reminders', [])),
             'email_notifications' => array_replace_recursive($defaults['email_notifications'], (array) Setting::getValue('email_notifications', [])),
-            'email_reminders' => array_merge($defaults['email_reminders'], (array) Setting::getValue('email_reminders', [])),
-            'email_notifications' => array_replace_recursive($defaults['email_notifications'], (array) Setting::getValue('email_notifications', [])),
             'spam_protection' => array_merge($defaults['spam_protection'], (array) Setting::getValue('spam_protection', []), [
                 'captcha_secret_key_set' => filled(Setting::getValue('captcha_secret_key')),
             ]),
@@ -242,6 +240,8 @@ class AdminDashboardController extends Controller
             'layouts.*.devices.*.*.id' => ['required', 'string'],
             'layouts.*.devices.*.*.visibleDesktop' => ['required', 'boolean'],
             'layouts.*.devices.*.*.visibleMobile' => ['required', 'boolean'],
+            'layouts.*.devices.*.*.columnKeys' => ['sometimes', 'array', 'list'],
+            'layouts.*.devices.*.*.columnKeys.*' => ['string', 'max:100'],
             'layouts.*.devices.*.*.columns' => ['required', 'array'],
             'layouts.*.devices.*.*.columns.*' => ['present', 'array', 'list'],
             'layouts.*.devices.*.*.columns.*.*.id' => ['required', 'string'],
@@ -303,23 +303,6 @@ class AdminDashboardController extends Controller
             'mailing_settings.reply_to_email' => ['nullable', 'email', 'max:255'],
             'mailing_settings.email_footer' => ['nullable', 'string', 'max:10000'],
             'mailing_settings.admin_email' => ['nullable', 'email', 'max:255'],
-            'email_reminders' => ['nullable', 'array'],
-            'email_reminders.enabled' => ['nullable', 'boolean'],
-            'email_reminders.trial_ending_enabled' => ['nullable', 'boolean'],
-            'email_reminders.trial_ending_days' => ['nullable', 'integer', 'min:1', 'max:14'],
-            'email_reminders.yearly_enabled' => ['nullable', 'boolean'],
-            'email_reminders.yearly_days' => ['nullable', 'integer', 'min:7', 'max:90'],
-            'email_reminders.half_yearly_enabled' => ['nullable', 'boolean'],
-            'email_reminders.half_yearly_days' => ['nullable', 'integer', 'min:7', 'max:60'],
-            'email_reminders.quarterly_enabled' => ['nullable', 'boolean'],
-            'email_reminders.quarterly_days' => ['nullable', 'integer', 'min:7', 'max:60'],
-            'email_reminders.monthly_enabled' => ['nullable', 'boolean'],
-            'email_reminders.monthly_days' => ['nullable', 'integer', 'min:3', 'max:28'],
-            'email_notifications' => ['nullable', 'array'],
-            'email_notifications.*.enabled' => ['nullable', 'boolean'],
-            'email_notifications.*.subject' => ['nullable', 'string', 'max:255'],
-            'email_notifications.*.body_type' => ['nullable', 'string', 'in:default,custom'],
-            'email_notifications.*.custom_body' => ['nullable', 'string', 'max:20000'],
             'email_reminders' => ['nullable', 'array'],
             'email_reminders.enabled' => ['nullable', 'boolean'],
             'email_reminders.trial_ending_enabled' => ['nullable', 'boolean'],
@@ -554,12 +537,6 @@ class AdminDashboardController extends Controller
         }
         if (isset($validated['mailing_settings'])) {
             $dbSettings['mailing_settings'] = $validated['mailing_settings'];
-        }
-        if (isset($validated['email_reminders'])) {
-            $dbSettings['email_reminders'] = $validated['email_reminders'];
-        }
-        if (isset($validated['email_notifications'])) {
-            $dbSettings['email_notifications'] = $validated['email_notifications'];
         }
         if (isset($validated['email_reminders'])) {
             $dbSettings['email_reminders'] = $validated['email_reminders'];

@@ -84,17 +84,20 @@ class Setting extends Model
      */
     public static function defaults(): array
     {
+        $name = config('app.name');
+        $brand = filled($name) && $name !== 'Laravel' ? $name : 'PDFPilot';
+
         return [
             'languages' => [
                 ['code' => 'en', 'name' => 'English', 'enabled' => true, 'is_default' => true],
             ],
             'site_description' => 'Private, temporary PDF & image processing.',
             'appearance' => [
-                'brand_name' => 'PDFPilot',
+                'brand_name' => $brand,
                 'logo_url' => '',
                 'favicon_url' => '',
                 'primary_color' => '#2563eb',
-                'footer_text' => 'PDFTools — Private, temporary PDF & image processing.',
+                'footer_text' => '{brand} — Private, temporary PDF & image processing.',
                 'show_pricing' => true,
                 'show_scan_to_pdf' => true,
             ],
@@ -256,7 +259,7 @@ class Setting extends Model
                 ],
             ],
             'seo_settings' => [
-                'title_suffix' => ' — PDFTools',
+                'title_suffix' => ' — '.$brand,
                 'default_description' => 'Private, fast, browser-ready PDF & image tools.',
                 'default_og_image' => '',
                 'sitemap_enabled' => true,
@@ -275,13 +278,13 @@ class Setting extends Model
             'seo_pages' => [
                 [
                     'path' => '/',
-                    'title' => 'PDFTools — Free Online PDF & Image Tools',
+                    'title' => $brand.' — Free Online PDF & Image Tools',
                     'description' => 'Merge, split, compress, convert, and edit PDFs and images online.',
                     'noindex' => false,
                 ],
                 [
                     'path' => '/pricing',
-                    'title' => 'Pricing — PDFTools',
+                    'title' => 'Pricing — '.$brand,
                     'description' => 'Simple plans for individuals and teams.',
                     'noindex' => false,
                 ],
@@ -321,7 +324,7 @@ class Setting extends Model
                 ],
             ],
             'store_settings' => [
-                'store_name' => 'PDFTools',
+                'store_name' => $brand,
                 'support_email' => '',
                 'business_address' => '',
                 'tax_id' => '',

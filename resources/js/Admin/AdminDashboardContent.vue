@@ -201,8 +201,9 @@ onUnmounted(() => {
     window.removeEventListener('keydown', handleKeydown);
 });
 
+const siteName = props.settings.app_name || props.settings.appearance?.brand_name || 'PDFPilot';
 const form = reactive({
-    app_name: props.settings.app_name || 'PDFTools',
+    app_name: siteName,
     app_url: props.settings.app_url || window.location.origin,
     site_description: props.settings.site_description || '',
     shared_hosting: Boolean(props.settings.shared_hosting),
@@ -233,7 +234,7 @@ const form = reactive({
         password: '',
         scheme: props.settings.mail?.scheme || '',
         from_address: props.settings.mail?.from_address || 'hello@example.com',
-        from_name: props.settings.mail?.from_name || 'PDFTools',
+        from_name: props.settings.mail?.from_name || siteName,
     },
     mailing_settings: {
         reply_to_name: props.settings.mailing_settings?.reply_to_name || '',
@@ -266,7 +267,7 @@ const form = reactive({
         ]),
     ),
     appearance: {
-        brand_name: props.settings.appearance?.brand_name || 'PDFTools',
+        brand_name: props.settings.appearance?.brand_name || siteName,
         logo_url: props.settings.appearance?.logo_url || '',
         primary_color: props.settings.appearance?.primary_color || '#2563eb',
         footer_text: props.settings.appearance?.footer_text || '',
@@ -310,7 +311,7 @@ const form = reactive({
     },
     ad_slots: (props.settings.ad_slots || []).map((s) => ({ ...s })),
     seo_settings: {
-        title_suffix: props.settings.seo_settings?.title_suffix ?? ' — PDFTools',
+        title_suffix: props.settings.seo_settings?.title_suffix ?? ' — ' + siteName,
         default_description: props.settings.seo_settings?.default_description || '',
         default_og_image: props.settings.seo_settings?.default_og_image || '',
         sitemap_enabled: Boolean(props.settings.seo_settings?.sitemap_enabled ?? true),
@@ -374,7 +375,7 @@ const form = reactive({
         },
     },
     store_settings: {
-        store_name: props.settings.store_settings?.store_name || 'PDFTools',
+        store_name: props.settings.store_settings?.store_name || siteName,
         support_email: props.settings.store_settings?.support_email || '',
         business_address: props.settings.store_settings?.business_address || '',
         tax_id: props.settings.store_settings?.tax_id || '',

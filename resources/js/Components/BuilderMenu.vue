@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { onBeforeUnmount, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 
@@ -11,6 +11,18 @@ defineProps({
 });
 const emit = defineEmits(['navigate']);
 const open = ref(null);
+let closeTimer;
+function enter(event, index) {
+    if (event.pointerType !== 'mouse') return;
+    clearTimeout(closeTimer);
+    open.value = index;
+}
+function leave(event) {
+    if (event.pointerType === 'mouse') {
+        closeTimer = setTimeout(() => { open.value = null; }, 180);
+    }
+}
+onBeforeUnmount(() => clearTimeout(closeTimer));
 const navigate = () => {
     open.value = null;
     emit('navigate');
@@ -23,8 +35,8 @@ const anchor = (href) => !href.startsWith('/') || href === '/admin' ? 'a' : Link
         <template v-for="(item, index) in items" :key="index">
             <div
                 v-if="item.groups"
-                @mouseenter="!stacked && $event.sourceCapabilities?.firesTouchEvents !== true && (open = index)"
-                @mouseleave="!stacked && (open = null)"
+                @pointerenter="!stacked && enter($event, index)"
+                @pointerleave="!stacked && leave($event)"
                 @focusout="!$event.currentTarget.contains($event.relatedTarget) && (open = null)"
                 @keydown.esc="open = null"
             >
@@ -32,13 +44,14 @@ const anchor = (href) => !href.startsWith('/') || href === '/admin' ? 'a' : Link
                     type="button"
                     :aria-expanded="open === index"
                     class="inline-flex min-h-11 items-center gap-1 px-2 py-2 uppercase hover:text-accent"
-                    @click="open = open === index ? null : index"
+                    @click="open = open === index && (stacked || $event.pointerType !== 'mouse') ? null : index"
                 >
                     {{ item.label }}
                     <ChevronDown class="size-3.5" />
                 </button>
                 <div
                     v-if="open === index"
+                    @pointerenter="!stacked && enter($event, index)"
                     :class="[
                         'grid max-h-[65vh] gap-5 overflow-y-auto rounded-lg border border-border-subtle bg-white p-5 text-left text-ink shadow-lg normal-case tracking-normal',
                         stacked ? 'grid-cols-1 sm:grid-cols-2' : 'absolute inset-x-0 top-full z-40 mx-auto w-fit max-w-full',

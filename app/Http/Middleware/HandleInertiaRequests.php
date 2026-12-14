@@ -12,6 +12,27 @@ class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
 
+    /**
+     * Only the published layout belongs in the public page payload.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function publishedLayout(string $key): array
+    {
+        $first = null;
+        foreach ((array) Setting::getValue($key, []) as $layout) {
+            if (! is_array($layout['devices']['desktop'] ?? null) || ! is_array($layout['devices']['mobile'] ?? null)) {
+                continue;
+            }
+            if (! empty($layout['isDefault'])) {
+                return [$layout];
+            }
+            $first ??= $layout;
+        }
+
+        return $first === null ? [] : [$first];
+    }
+
     public function version(Request $request): ?string
     {
         return parent::version($request);
@@ -61,8 +82,8 @@ class HandleInertiaRequests extends Middleware
                 'toolCategories' => config('pdftools.categories', []),
                 'plans' => config('pdftools.plans', []),
                 'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
-                'header_layouts' => (array) Setting::getValue('header_layouts', []),
-                'footer_layouts' => (array) Setting::getValue('footer_layouts', []),
+                'header_layouts' => $this->publishedLayout('header_layouts'),
+                'footer_layouts' => $this->publishedLayout('footer_layouts'),
                 'ads' => [
                     'enabled' => ! empty($adSettings['enabled']) && ! $hideAds,
                     'slots' => $adSlots,
@@ -71,6 +92,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'upgrade_tool' => fn () => $request->session()->get('upgrade_tool'),
                 'quota_reason' => fn () => $request->session()->get('quota_reason'),
             ],
         ];
