@@ -50,4 +50,27 @@ class ToolAvailability
 
         return (string) ($overrides[$slug]['tier'] ?? ($tool['tier'] ?? 'free'));
     }
+
+    /**
+     * Merge saved admin overrides onto a tool definition from config.
+     *
+     * @param  array<string, mixed>  $tool
+     * @return array<string, mixed>
+     */
+    public function applyOverrides(string $slug, array $tool): array
+    {
+        $overrides = (array) Setting::getValue('tool_overrides', []);
+        $override = isset($overrides[$slug]) && is_array($overrides[$slug]) ? $overrides[$slug] : [];
+
+        return [
+            'slug' => $slug,
+            'name' => isset($override['name']) && $override['name'] !== '' ? (string) $override['name'] : (string) ($tool['name'] ?? $slug),
+            'category' => (string) ($tool['category'] ?? 'general'),
+            'description' => isset($override['description']) && $override['description'] !== '' ? (string) $override['description'] : (string) ($tool['description'] ?? ''),
+            'icon' => array_key_exists('icon', $override) && is_string($override['icon']) && $override['icon'] !== '' ? $override['icon'] : (string) ($tool['icon'] ?? ''),
+            'enabled' => $this->isEnabled($slug, $tool),
+            'tier' => $this->effectiveTier($slug, $tool),
+            'requires_binary' => $tool['requires_binary'] ?? null,
+        ];
+    }
 }

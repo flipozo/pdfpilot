@@ -2,15 +2,14 @@
 import { computed, reactive, ref } from 'vue';
 import {
     Badge,
+    ActionMenu,
     Button,
     Card,
     CardContent,
+    CardHeader,
+    CardTitle,
     Checkbox,
     DataTable,
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
     FormField,
     FormSection,
     Input,
@@ -25,7 +24,9 @@ import {
     Textarea,
     useToast,
 } from '@flipozo/admin-ui';
-import { Copy, ExternalLink, File, MoreVertical, Plus, Save, Trash2 } from '@lucide/vue';
+import { Copy, ExternalLink, File, Pencil, Plus, Save, Trash2 } from '@lucide/vue';
+import PageFormPage from './PageFormPage.vue';
+import PostFormPage from './PostFormPage.vue';
 import { apiRequest, getXsrfToken } from '../api';
 
 const props = defineProps({
@@ -148,6 +149,108 @@ const createPage = async () => {
         toast.success('Page created');
     } catch (err) {
         toast.error('Failed to create page', err.message);
+    }
+};
+
+const creatingPage = ref(false);
+const editingPage = ref(null);
+const savingPage = ref(false);
+
+const openCreatePage = () => {
+    editingPage.value = null;
+    creatingPage.value = true;
+    if (window.location.pathname !== '/admin/pages/create') {
+        window.history.pushState({}, '', '/admin/pages/create');
+    }
+};
+
+const openEditPage = (page) => {
+    creatingPage.value = false;
+    editingPage.value = page;
+    if (window.location.pathname !== `/admin/pages/${page.id}/edit`) {
+        window.history.pushState({}, '', `/admin/pages/${page.id}/edit`);
+    }
+};
+
+const closePageForm = () => {
+    creatingPage.value = false;
+    editingPage.value = null;
+    if (window.location.pathname !== '/admin/pages') {
+        window.history.pushState({}, '', '/admin/pages');
+    }
+};
+
+const savePageForm = async (payload) => {
+    savingPage.value = true;
+    try {
+        if (editingPage.value) {
+            const res = await apiRequest(`/admin/content/pages/${editingPage.value.id}`, 'PATCH', payload);
+            const idx = pagesList.value.findIndex((p) => p.id === editingPage.value.id);
+            if (idx !== -1) {
+                pagesList.value[idx] = res.page;
+            }
+            toast.success('Page updated');
+        } else {
+            const res = await apiRequest('/admin/content/pages', 'POST', payload);
+            pagesList.value.unshift(res.page);
+            toast.success('Page created');
+        }
+        closePageForm();
+    } catch (err) {
+        toast.error(editingPage.value ? 'Failed to update page' : 'Failed to create page', err.message);
+    } finally {
+        savingPage.value = false;
+    }
+};
+
+const creatingPost = ref(false);
+const editingPost = ref(null);
+const savingPost = ref(false);
+
+const openCreatePost = () => {
+    editingPost.value = null;
+    creatingPost.value = true;
+    if (window.location.pathname !== '/admin/posts/blog-posts/create') {
+        window.history.pushState({}, '', '/admin/posts/blog-posts/create');
+    }
+};
+
+const openEditPost = (post) => {
+    creatingPost.value = false;
+    editingPost.value = post;
+    if (window.location.pathname !== `/admin/posts/blog-posts/${post.id}/edit`) {
+        window.history.pushState({}, '', `/admin/posts/blog-posts/${post.id}/edit`);
+    }
+};
+
+const closePostForm = () => {
+    creatingPost.value = false;
+    editingPost.value = null;
+    if (window.location.pathname !== '/admin/posts/blog-posts') {
+        window.history.pushState({}, '', '/admin/posts/blog-posts');
+    }
+};
+
+const savePostForm = async (payload) => {
+    savingPost.value = true;
+    try {
+        if (editingPost.value) {
+            const res = await apiRequest(`/admin/content/blog-posts/${editingPost.value.id}`, 'PATCH', payload);
+            const idx = postsList.value.findIndex((p) => p.id === editingPost.value.id);
+            if (idx !== -1) {
+                postsList.value[idx] = res.post;
+            }
+            toast.success('Post updated');
+        } else {
+            const res = await apiRequest('/admin/content/blog-posts', 'POST', payload);
+            postsList.value.unshift(res.post);
+            toast.success('Post published');
+        }
+        closePostForm();
+    } catch (err) {
+        toast.error(editingPost.value ? 'Failed to update post' : 'Failed to create post', err.message);
+    } finally {
+        savingPost.value = false;
     }
 };
 
@@ -316,58 +419,62 @@ const categoryColumns = [
 
 <template>
     <!-- Content: Pages -->
-    <div v-if="activeTab === 'content-pages'" class="space-y-6">
-        <PageHeader title="Pages" />
+    <div v-if="activeTab === 'content-pages' || activeTab === 'content-pages-create'" class="space-y-6">
+        <template v-if="activeTab === 'content-pages' && !creatingPage && !editingPage">
+            <PageHeader title="Pages">
+                <template #actions>
+                    <Button @click="openCreatePage">Add Page</Button>
+                </template>
+            </PageHeader>
 
-        <FormSection title="Create Page" description="Published pages are immediately live on the site.">
-            <div class="grid sm:grid-cols-2 gap-3">
-                <FormField label="Page Title">
-                    <Input v-model="newPage.title" placeholder="About Us" />
-                </FormField>
-                <FormField label="Slug (optional)">
-                    <Input v-model="newPage.slug" placeholder="about-us" />
-                </FormField>
-            </div>
-            <FormField label="Meta Description">
-                <Input v-model="newPage.meta_description" />
-            </FormField>
-            <FormField label="Content">
-                <Textarea v-model="newPage.content" rows="4" />
-            </FormField>
-            <div class="flex items-center justify-between">
-                <label class="inline-flex items-center gap-2 text-sm">
-                    <Switch v-model="newPage.is_published" />
-                    <span>Published</span>
-                </label>
-                <Button :disabled="!newPage.title" @click="createPage">
-                    <Plus class="w-4 h-4 mr-1.5" />
-                    Create Page
-                </Button>
-            </div>
-        </FormSection>
+            <DataTable
+                :rows="pagesList"
+                :columns="pageColumns"
+                :filters="[
+                    {
+                        key: 'is_published',
+                        label: 'Status',
+                        options: [
+                            { label: 'Published', value: 'true' },
+                            { label: 'Draft', value: 'false' },
+                        ],
+                    },
+                ]"
+                :get-row-id="(row) => String(row.id)"
+                search-placeholder="Search pages..."
+                empty-title="No custom pages yet"
+            >
+                <template #cell-title="{ row }">
+                    <span class="font-medium">{{ row.title }}</span>
+                </template>
+                <template #cell-slug="{ row }">
+                    <a :href="`/p/${row.slug}`" target="_blank" class="text-xs underline">/p/{{ row.slug }}</a>
+                </template>
+                <template #cell-is_published="{ row }">
+                    <Badge :variant="row.is_published ? 'success' : 'info'">
+                        {{ row.is_published ? 'Published' : 'Draft' }}
+                    </Badge>
+                </template>
+                <template #actions="{ row }">
+                    <ActionMenu
+                        variant="dots"
+                        :items="[
+                            { label: 'View', icon: ExternalLink, onSelect: () => window.open(`/p/${row.slug}`, '_blank') },
+                            { label: 'Edit', icon: Pencil, onSelect: () => openEditPage(row) },
+                            { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => deletePage(row.id) },
+                        ]"
+                    />
+                </template>
+            </DataTable>
+        </template>
 
-        <DataTable
-            :rows="pagesList"
-            :columns="pageColumns"
-            :get-row-id="(row) => String(row.id)"
-            search-placeholder="Search pages..."
-            empty-title="No custom pages yet"
-        >
-            <template #cell-title="{ row }">
-                <span class="font-medium">{{ row.title }}</span>
-            </template>
-            <template #cell-slug="{ row }">
-                <a :href="`/p/${row.slug}`" target="_blank" class="text-xs underline">/p/{{ row.slug }}</a>
-            </template>
-            <template #cell-is_published="{ row }">
-                <StatusBadge :status="row.is_published ? 'success' : 'neutral'" :label="row.is_published ? 'Published' : 'Draft'" />
-            </template>
-            <template #actions="{ row }">
-                <Button variant="ghost" size="sm" @click="deletePage(row.id)">
-                    <Trash2 class="text-destructive" />
-                </Button>
-            </template>
-        </DataTable>
+        <PageFormPage
+            v-else
+            :page="editingPage"
+            :saving="savingPage"
+            @cancel="closePageForm"
+            @save="savePageForm"
+        />
     </div>
 
     <!-- Content: Media Library -->
@@ -397,19 +504,12 @@ const categoryColumns = [
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger as-child>
-                                <Button variant="outline" size="sm" :disabled="selectedMediaIds.length === 0">
-                                    Bulk Action{{ selectedMediaIds.length > 0 ? ` (${selectedMediaIds.length})` : '' }}
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem class="text-destructive" @click="bulkDeleteMedia">
-                                    <Trash2 class="w-4 h-4 mr-2" />
-                                    Delete Selected
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                        <ActionMenu
+                            variant="outline"
+                            :label="selectedMediaIds.length > 0 ? `Bulk Action (${selectedMediaIds.length})` : 'Bulk Action'"
+                            :disabled="selectedMediaIds.length === 0"
+                            :items="[{ label: 'Delete Selected', icon: Trash2, destructive: true, onSelect: bulkDeleteMedia }]"
+                        />
 
                         <Select v-model="mediaSort">
                             <SelectTrigger class="w-[160px]">
@@ -449,27 +549,14 @@ const categoryColumns = [
                                 />
                             </div>
                             <div class="absolute top-1 right-1 z-10">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger as-child>
-                                        <Button variant="ghost" size="sm" class="h-7 w-7 p-0 bg-background/80 hover:bg-background">
-                                            <MoreVertical class="w-3.5 h-3.5" />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem @click="copyMediaUrl(row.url)">
-                                            <Copy class="w-4 h-4 mr-2" />
-                                            Copy URL
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem as="a" :href="row.url" target="_blank">
-                                            <ExternalLink class="w-4 h-4 mr-2" />
-                                            Open
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem class="text-destructive" @click="deleteMediaItem(row.id)">
-                                            <Trash2 class="w-4 h-4 mr-2" />
-                                            Delete
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                                <ActionMenu
+                                    variant="dots"
+                                    :items="[
+                                        { label: 'Copy URL', icon: Copy, onSelect: () => copyMediaUrl(row.url) },
+                                        { label: 'Open', icon: ExternalLink, onSelect: () => window.open(row.url, '_blank') },
+                                        { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => deleteMediaItem(row.id) },
+                                    ]"
+                                />
                             </div>
                             <img
                                 v-if="row.mime_type?.startsWith('image/')"
@@ -491,114 +578,179 @@ const categoryColumns = [
     </div>
 
     <!-- Content: Blog Posts -->
-    <div v-if="activeTab === 'content-blog-posts'" class="space-y-6">
-        <PageHeader title="Blog Posts" />
+    <div v-if="activeTab === 'content-blog-posts' || activeTab === 'content-blog-posts-create'" class="space-y-6">
+        <template v-if="activeTab === 'content-blog-posts' && !creatingPost && !editingPost">
+            <PageHeader title="Blog Posts">
+                <template #actions>
+                    <Button @click="openCreatePost">Add Post</Button>
+                </template>
+            </PageHeader>
 
-        <FormSection title="New Blog Post" description="Supports categories and automatic slug generation.">
-            <div class="grid sm:grid-cols-2 gap-3">
-                <FormField label="Post Title">
-                    <Input v-model="newPost.title" placeholder="How to Merge PDFs" />
-                </FormField>
-                <FormField label="Category">
-                    <Select
-                        :model-value="newPost.blog_category_id ? String(newPost.blog_category_id) : 'none'"
-                        @update:model-value="(v) => (newPost.blog_category_id = v === 'none' ? '' : v)"
-                    >
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="none">Uncategorized</SelectItem>
-                            <SelectItem v-for="c in categoriesList" :key="c.id" :value="String(c.id)">{{ c.name }}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
-            </div>
-            <FormField label="Excerpt">
-                <Input v-model="newPost.excerpt" placeholder="Short summary..." />
-            </FormField>
-            <FormField label="Content">
-                <Textarea v-model="newPost.content" rows="5" />
-            </FormField>
-            <div class="flex items-center justify-between">
-                <label class="inline-flex items-center gap-2 text-sm">
-                    <Switch v-model="newPost.is_published" />
-                    <span>Published</span>
-                </label>
-                <Button :disabled="!newPost.title || !newPost.content" @click="createPost">
-                    <Plus class="w-4 h-4 mr-1.5" />
-                    Publish Post
-                </Button>
-            </div>
-        </FormSection>
+            <DataTable
+                :rows="postsList"
+                :columns="postColumns"
+                :filters="[
+                    {
+                        key: 'is_published',
+                        label: 'Status',
+                        options: [
+                            { label: 'Published', value: 'true' },
+                            { label: 'Draft', value: 'false' },
+                        ],
+                    },
+                ]"
+                :get-row-id="(row) => String(row.id)"
+                search-placeholder="Search blog posts..."
+                empty-title="No blog posts yet"
+            >
+                <template #cell-title="{ row }">
+                    <a :href="`/blog/${row.slug}`" target="_blank" class="font-medium hover:underline">{{ row.title }}</a>
+                </template>
+                <template #cell-category="{ row }">
+                    <Badge v-if="row.category?.name" variant="outline">{{ row.category.name }}</Badge>
+                    <span v-else class="text-xs text-muted-foreground">—</span>
+                </template>
+                <template #cell-is_published="{ row }">
+                    <Badge :variant="row.is_published ? 'success' : 'info'">
+                        {{ row.is_published ? 'Published' : 'Draft' }}
+                    </Badge>
+                </template>
+                <template #actions="{ row }">
+                    <ActionMenu
+                        variant="dots"
+                        :items="[
+                            { label: 'View', icon: ExternalLink, onSelect: () => window.open(`/blog/${row.slug}`, '_blank') },
+                            { label: 'Edit', icon: Pencil, onSelect: () => openEditPost(row) },
+                            { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => deletePost(row.id) },
+                        ]"
+                    />
+                </template>
+            </DataTable>
+        </template>
 
-        <DataTable
-            :rows="postsList"
-            :columns="postColumns"
-            :get-row-id="(row) => String(row.id)"
-            search-placeholder="Search blog posts..."
-            empty-title="No blog posts yet"
-        >
-            <template #cell-title="{ row }">
-                <a :href="`/blog/${row.slug}`" target="_blank" class="font-medium hover:underline">{{ row.title }}</a>
-            </template>
-            <template #cell-category="{ row }">
-                <span class="text-xs">{{ row.category?.name || '—' }}</span>
-            </template>
-            <template #cell-is_published="{ row }">
-                <StatusBadge :status="row.is_published ? 'success' : 'neutral'" :label="row.is_published ? 'Published' : 'Draft'" />
-            </template>
-            <template #actions="{ row }">
-                <Button variant="ghost" size="sm" @click="deletePost(row.id)">
-                    <Trash2 class="text-destructive" />
-                </Button>
-            </template>
-        </DataTable>
+        <PostFormPage
+            v-else
+            :post="editingPost"
+            :categories="categoriesList"
+            :saving="savingPost"
+            @cancel="closePostForm"
+            @save="savePostForm"
+        />
     </div>
 
     <!-- Content: Blog Categories -->
     <div v-if="activeTab === 'content-blog-categories'" class="space-y-6">
-        <PageHeader title="Blog Categories" />
+        <PageHeader title="Categories" />
 
-        <FormSection title="Add Category" description="Categories appear as filter pills on /blog.">
-            <div class="grid sm:grid-cols-2 gap-3">
-                <FormField label="Category Name">
-                    <Input v-model="newCategory.name" placeholder="Tutorials" />
-                </FormField>
-                <FormField label="Slug (optional)">
-                    <Input v-model="newCategory.slug" placeholder="tutorials" />
-                </FormField>
-            </div>
-            <FormField label="Description">
-                <Input v-model="newCategory.description" />
-            </FormField>
-            <div class="flex justify-end">
-                <Button :disabled="!newCategory.name" @click="createCategory">
-                    <Plus class="w-4 h-4 mr-1.5" />
-                    Add Category
-                </Button>
-            </div>
-        </FormSection>
+        <div class="grid lg:grid-cols-12 gap-6 items-start">
+            <Card class="lg:col-span-4">
+                <CardHeader class="border-b border-border pb-4">
+                    <CardTitle class="text-base">Add Category</CardTitle>
+                </CardHeader>
+                <CardContent class="pt-5 space-y-4">
+                    <FormField label="Name" required>
+                        <Input v-model="newCategory.name" placeholder="Enter category name" />
+                    </FormField>
+                    <FormField label="Slug">
+                        <Input v-model="newCategory.slug" placeholder="example-slug" />
+                    </FormField>
+                    <FormField label="Parent Category">
+                        <Select default-value="none">
+                            <SelectTrigger>
+                                <SelectValue placeholder="None" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="none">None</SelectItem>
+                                <SelectItem v-for="c in categoriesList" :key="c.id" :value="String(c.id)">{{ c.name }}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormField>
+                    <FormField label="Description">
+                        <Textarea v-model="newCategory.description" rows="3" placeholder="Optional description" />
+                    </FormField>
+                    <Button class="w-full" :disabled="!newCategory.name" @click="createCategory">
+                        Add Category
+                    </Button>
+                </CardContent>
+            </Card>
 
-        <DataTable
-            :rows="categoriesList"
-            :columns="categoryColumns"
-            :get-row-id="(row) => String(row.id)"
-            :show-toolbar="false"
-            empty-title="No categories yet"
-        >
-            <template #cell-name="{ row }">
-                <span class="font-medium">{{ row.name }}</span>
-            </template>
-            <template #cell-slug="{ row }">
-                <span class="text-xs">{{ row.slug }}</span>
-            </template>
-            <template #actions="{ row }">
-                <Button variant="ghost" size="sm" @click="deleteCategory(row.id)">
-                    <Trash2 class="text-destructive" />
-                </Button>
-            </template>
-        </DataTable>
+            <div class="lg:col-span-8">
+                <DataTable
+                    :rows="categoriesList"
+                    :columns="[
+                        { id: 'name', header: 'Name', accessorKey: 'name', sortable: true },
+                        { id: 'slug', header: 'Slug', accessorKey: 'slug', sortable: true },
+                        { id: 'posts_count', header: 'Posts', accessorFn: (row) => postsList.filter((p) => Number(p.blog_category_id) === Number(row.id)).length, sortable: true },
+                    ]"
+                    :get-row-id="(row) => String(row.id)"
+                    search-placeholder="Search categories..."
+                    empty-title="No categories yet"
+                >
+                    <template #cell-name="{ row }">
+                        <div>
+                            <p class="font-medium leading-tight">{{ row.name }}</p>
+                            <p v-if="row.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-1">{{ row.description }}</p>
+                        </div>
+                    </template>
+                    <template #cell-slug="{ row }">
+                        <a :href="`/blog?category=${row.slug}`" target="_blank" class="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 font-mono text-xs text-foreground hover:underline">
+                            /{{ row.slug }}
+                            <ExternalLink class="w-3 h-3 text-muted-foreground" />
+                        </a>
+                    </template>
+                    <template #cell-posts_count="{ row }">
+                        <Badge variant="info">
+                            {{ postsList.filter((p) => Number(p.blog_category_id) === Number(row.id)).length }}
+                        </Badge>
+                    </template>
+                    <template #actions="{ row }">
+                        <ActionMenu
+                            variant="dots"
+                            :items="[
+                                { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => deleteCategory(row.id) },
+                            ]"
+                        />
+                    </template>
+                </DataTable>
+            </div>
+        </div>
+    </div>
+
+    <!-- Content: Blog Tags -->
+    <div v-if="activeTab === 'content-blog-tags'" class="space-y-6">
+        <PageHeader title="Tags" />
+
+        <div class="grid lg:grid-cols-12 gap-6 items-start">
+            <Card class="lg:col-span-4">
+                <CardHeader class="border-b border-border pb-4">
+                    <CardTitle class="text-base">Add Tag</CardTitle>
+                </CardHeader>
+                <CardContent class="pt-5 space-y-4">
+                    <FormField label="Name" required>
+                        <Input placeholder="Enter tag name" disabled />
+                    </FormField>
+                    <FormField label="Slug">
+                        <Input placeholder="example-tag" disabled />
+                    </FormField>
+                    <p class="text-xs text-muted-foreground">Tag storage is not yet configured in the backend database.</p>
+                </CardContent>
+            </Card>
+
+            <div class="lg:col-span-8">
+                <DataTable
+                    :rows="[]"
+                    :columns="[
+                        { id: 'name', header: 'Name', accessorKey: 'name' },
+                        { id: 'slug', header: 'Slug', accessorKey: 'slug' },
+                        { id: 'posts_count', header: 'Posts', accessorKey: 'posts_count' },
+                    ]"
+                    :get-row-id="(row) => String(row.id)"
+                    search-placeholder="Search tags..."
+                    empty-title="No tags yet"
+                    empty-description="Tags will appear here once backend storage is added."
+                />
+            </div>
+        </div>
     </div>
 
     <!-- Content: FAQ -->
@@ -755,8 +907,8 @@ const categoryColumns = [
     </div>
 
     <!-- Content: Header & Footer Builder -->
-    <div v-if="activeTab === 'content-footer'" class="space-y-6">
-        <PageHeader title="Header & Footer Builder" description="Customize your site header navigation and footer layout.">
+    <div v-if="activeTab === 'content-header-builder'" class="space-y-6">
+        <PageHeader title="Header Builder" description="Customize your site header navigation and call to action.">
             <template #actions>
                 <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
                     {{ saving ? 'Saving...' : 'Save Changes' }}
@@ -764,94 +916,45 @@ const categoryColumns = [
             </template>
         </PageHeader>
 
-        <div class="grid lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-7 space-y-6">
+        <div class="grid gap-6 lg:grid-cols-12">
+            <div class="space-y-6 lg:col-span-7">
                 <Card>
                     <CardHeader class="flex flex-row items-center justify-between space-y-0">
-                        <CardTitle class="text-base">Header Builder</CardTitle>
+                        <CardTitle class="text-base">Header Settings</CardTitle>
                         <Button variant="outline" size="sm" @click="addHeaderLink">
-                            <Plus class="w-4 h-4 mr-1.5" />
-                            Add Nav Link
+                            <Plus class="mr-1.5 h-4 w-4" /> Add Nav Link
                         </Button>
                     </CardHeader>
                     <CardContent class="space-y-4">
-                        <div class="grid sm:grid-cols-3 gap-3">
-                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                                <span class="text-xs font-medium">Sticky Header</span>
-                                <Switch v-model="form.header_settings.sticky" />
-                            </div>
-                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                                <span class="text-xs font-medium">Show Brand Text</span>
-                                <Switch v-model="form.header_settings.show_brand_text" />
-                            </div>
-                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                                <span class="text-xs font-medium">Auth Buttons</span>
-                                <Switch v-model="form.header_settings.show_auth_buttons" />
-                            </div>
+                        <div class="grid gap-3 sm:grid-cols-3">
+                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2"><span class="text-xs font-medium">Sticky Header</span><Switch v-model="form.header_settings.sticky" /></div>
+                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2"><span class="text-xs font-medium">Show Brand Text</span><Switch v-model="form.header_settings.show_brand_text" /></div>
+                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2"><span class="text-xs font-medium">Auth Buttons</span><Switch v-model="form.header_settings.show_auth_buttons" /></div>
                         </div>
-
-                        <div class="grid sm:grid-cols-2 gap-3">
-                            <FormField label="CTA Button Label">
-                                <Input v-model="form.header_settings.cta_label" placeholder="Pricing" />
-                            </FormField>
-                            <FormField label="CTA Button URL">
-                                <Input v-model="form.header_settings.cta_url" placeholder="/pricing" />
-                            </FormField>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <FormField label="CTA Button Label"><Input v-model="form.header_settings.cta_label" placeholder="Pricing" /></FormField>
+                            <FormField label="CTA Button URL"><Input v-model="form.header_settings.cta_url" placeholder="/pricing" /></FormField>
                         </div>
-
                         <div class="space-y-2 pt-1">
                             <p class="text-sm font-medium">Custom Navigation Links</p>
-                            <p v-if="!form.header_settings.links.length" class="text-xs text-muted-foreground">
-                                No custom links added. Add links to display them in the top navigation bar.
-                            </p>
+                            <p v-if="!form.header_settings.links.length" class="text-xs text-muted-foreground">No custom links added. Add links to display them in the top navigation bar.</p>
                             <div v-for="(link, idx) in form.header_settings.links" :key="idx" class="flex items-center gap-2">
                                 <Input v-model="link.label" placeholder="Label" class="w-40" />
                                 <Input v-model="link.url" placeholder="/path" class="flex-1 text-xs" />
-                                <Button variant="ghost" size="sm" @click="removeHeaderLink(idx)">
-                                    <Trash2 class="w-4 h-4 text-destructive" />
-                                </Button>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader class="flex flex-row items-center justify-between space-y-0">
-                        <CardTitle class="text-base">Footer Builder</CardTitle>
-                        <Button variant="outline" size="sm" @click="addFooterLink">
-                            <Plus class="w-4 h-4 mr-1.5" />
-                            Add Footer Link
-                        </Button>
-                    </CardHeader>
-                    <CardContent class="space-y-4">
-                        <FormField label="Footer Description">
-                            <Input v-model="form.footer_settings.description" />
-                        </FormField>
-                        <FormField label="Copyright Text">
-                            <Input v-model="form.footer_settings.copyright" />
-                        </FormField>
-                        <div class="space-y-2 pt-1">
-                            <p class="text-sm font-medium">Footer Links</p>
-                            <div v-for="(link, idx) in form.footer_settings.links" :key="idx" class="flex items-center gap-2">
-                                <Input v-model="link.label" placeholder="Label" class="w-40" />
-                                <Input v-model="link.url" placeholder="/path" class="flex-1 text-xs" />
-                                <Button variant="ghost" size="sm" @click="removeFooterLink(idx)">
-                                    <Trash2 class="w-4 h-4 text-destructive" />
-                                </Button>
+                                <Button variant="ghost" size="sm" @click="removeHeaderLink(idx)"><Trash2 class="h-4 w-4 text-destructive" /></Button>
                             </div>
                         </div>
                     </CardContent>
                 </Card>
             </div>
-
-            <div class="lg:col-span-5 space-y-6">
+            <div class="lg:col-span-5">
                 <Card>
                     <CardHeader>
-                        <CardTitle class="text-base">Live Preview</CardTitle>
+                        <CardTitle class="text-base">Header Preview</CardTitle>
                     </CardHeader>
                     <CardContent class="space-y-4">
                         <div class="rounded-lg border border-border overflow-hidden bg-background">
-                            <div class="px-4 py-3 border-b border-border flex items-center justify-between gap-2 text-xs">
+                            <div class="flex items-center justify-between gap-2 border-b border-border px-4 py-3 text-xs">
                                 <div class="flex items-center gap-2 font-semibold">
                                     <span class="inline-block w-5 h-5 rounded bg-primary/15 text-primary text-center leading-5">P</span>
                                     <span v-if="form.header_settings.show_brand_text">{{ form.appearance?.brand_name || 'PDFPilot' }}</span>
@@ -863,16 +966,55 @@ const categoryColumns = [
                                     </span>
                                 </div>
                             </div>
-                            <div class="px-4 py-8 text-center text-xs text-muted-foreground">
-                                Site Content Area
+                            <div class="px-4 py-8 text-center text-xs text-muted-foreground">Site Content Area</div>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="activeTab === 'content-footer-builder'" class="space-y-6">
+        <PageHeader title="Footer Builder" description="Customize your site footer content and links.">
+            <template #actions>
+                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
+                    {{ saving ? 'Saving...' : 'Save Changes' }}
+                </Button>
+            </template>
+        </PageHeader>
+
+        <div class="grid gap-6 lg:grid-cols-12">
+            <div class="space-y-6 lg:col-span-7">
+                <Card>
+                    <CardHeader class="flex flex-row items-center justify-between space-y-0">
+                        <CardTitle class="text-base">Footer Settings</CardTitle>
+                        <Button variant="outline" size="sm" @click="addFooterLink"><Plus class="mr-1.5 h-4 w-4" /> Add Footer Link</Button>
+                    </CardHeader>
+                    <CardContent class="space-y-4">
+                        <FormField label="Footer Description"><Input v-model="form.footer_settings.description" /></FormField>
+                        <FormField label="Copyright Text"><Input v-model="form.footer_settings.copyright" /></FormField>
+                        <div class="space-y-2 pt-1">
+                            <p class="text-sm font-medium">Footer Links</p>
+                            <p v-if="!form.footer_settings.links.length" class="text-xs text-muted-foreground">No footer links added yet.</p>
+                            <div v-for="(link, idx) in form.footer_settings.links" :key="idx" class="flex items-center gap-2">
+                                <Input v-model="link.label" placeholder="Label" class="w-40" />
+                                <Input v-model="link.url" placeholder="/path" class="flex-1 text-xs" />
+                                <Button variant="ghost" size="sm" @click="removeFooterLink(idx)"><Trash2 class="h-4 w-4 text-destructive" /></Button>
                             </div>
-                            <div class="px-4 py-3 border-t border-border bg-muted/30 text-[11px] space-y-2">
-                                <p class="text-muted-foreground">{{ form.footer_settings.description || 'Footer description...' }}</p>
-                                <div class="flex flex-wrap gap-3 text-foreground/80">
-                                    <span v-for="(l, i) in form.footer_settings.links" :key="i">{{ l.label }}</span>
-                                </div>
-                                <p class="text-muted-foreground">{{ form.footer_settings.copyright || '© All rights reserved.' }}</p>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+            <div class="lg:col-span-5">
+                <Card>
+                    <CardHeader><CardTitle class="text-base">Footer Preview</CardTitle></CardHeader>
+                    <CardContent>
+                        <div class="space-y-3 rounded-lg border border-border bg-muted/30 p-4 text-xs">
+                            <p class="text-muted-foreground">{{ form.footer_settings.description || 'Footer description...' }}</p>
+                            <div class="flex flex-wrap gap-3 text-foreground/80">
+                                <span v-for="(link, idx) in form.footer_settings.links" :key="idx">{{ link.label || 'Link' }}</span>
                             </div>
+                            <p class="border-t border-border pt-3 text-muted-foreground">{{ form.footer_settings.copyright || '© All rights reserved.' }}</p>
                         </div>
                     </CardContent>
                 </Card>

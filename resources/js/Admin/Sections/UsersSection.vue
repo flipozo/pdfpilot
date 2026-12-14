@@ -4,6 +4,7 @@ import {
     Badge,
     Button,
     DataTable,
+    EntityCell,
     PageHeader,
     StatusBadge,
     useToast,
@@ -80,10 +81,18 @@ const toggleRole = async (userRow) => {
             empty-description="Registered accounts will appear here."
         >
             <template #cell-name="{ row }">
-                <span class="font-medium">{{ row.name }}</span>
+                <EntityCell
+                    variant="user"
+                    :title="row.name"
+                    :meta="`#${row.id}`"
+                    :subtitle="row.email"
+                    :avatar-url="row.avatar_url || row.avatarUrl"
+                />
             </template>
             <template #cell-verified="{ row }">
-                <StatusBadge :status="row.verified ? 'success' : 'warning'" :label="row.verified ? 'Verified' : 'Pending'" />
+                <Badge :variant="row.verified ? 'success' : 'warning'">
+                    {{ row.verified ? 'Verified' : 'Pending' }}
+                </Badge>
             </template>
             <template #cell-role="{ row }">
                 <Badge :variant="row.role === 'admin' ? 'default' : 'info'">{{ row.role }}</Badge>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
 import {
+    ActionMenu,
     Badge,
     Button,
     Card,
@@ -15,6 +16,7 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
+    EntityCell,
     FormField,
     FormSection,
     Input,
@@ -31,6 +33,8 @@ import {
     useToast,
 } from '@flipozo/admin-ui';
 import { Eye, Pencil, Plus, Trash2 } from '@lucide/vue';
+import CouponFormPage from './CouponFormPage.vue';
+import PlanFormPage from './PlanFormPage.vue';
 import { apiRequest } from '../api';
 
 const props = defineProps({
@@ -90,6 +94,72 @@ const createPlan = async () => {
         toast.success('Plan created');
     } catch (err) {
         toast.error('Failed to create plan', err.message);
+    }
+};
+
+const creatingPlan = ref(false);
+const editingPlan = ref(null);
+const savingPlan = ref(false);
+const deletingPlan = ref(null);
+const deletingPlanLoading = ref(false);
+
+const openCreatePlan = () => {
+    editingPlan.value = null;
+    creatingPlan.value = true;
+    if (window.location.pathname !== '/admin/plans/create') {
+        window.history.pushState({}, '', '/admin/plans/create');
+    }
+};
+
+const openEditPlan = (plan) => {
+    creatingPlan.value = false;
+    editingPlan.value = plan;
+    if (window.location.pathname !== `/admin/plans/${plan.id}/edit`) {
+        window.history.pushState({}, '', `/admin/plans/${plan.id}/edit`);
+    }
+};
+
+const closePlanForm = () => {
+    creatingPlan.value = false;
+    editingPlan.value = null;
+    if (window.location.pathname !== '/admin/plans') {
+        window.history.pushState({}, '', '/admin/plans');
+    }
+};
+
+const savePlanForm = async (payload) => {
+    savingPlan.value = true;
+    try {
+        if (editingPlan.value) {
+            const res = await apiRequest(`/admin/sales/plans/${editingPlan.value.id}`, 'PATCH', payload);
+            const idx = plansList.value.findIndex((p) => p.id === editingPlan.value.id);
+            if (idx !== -1) {
+                plansList.value[idx] = res.plan;
+            }
+            toast.success('Plan updated');
+        } else {
+            const res = await apiRequest('/admin/sales/plans', 'POST', payload);
+            plansList.value.unshift(res.plan);
+            toast.success('Plan created');
+        }
+        closePlanForm();
+    } catch (err) {
+        toast.error(editingPlan.value ? 'Failed to update plan' : 'Failed to create plan', err.message);
+    } finally {
+        savingPlan.value = false;
+    }
+};
+
+const confirmDeletePlan = async () => {
+    if (!deletingPlan.value) {
+        return;
+    }
+    deletingPlanLoading.value = true;
+    try {
+        await deletePlan(deletingPlan.value.id);
+        deletingPlan.value = null;
+    } finally {
+        deletingPlanLoading.value = false;
     }
 };
 
@@ -254,10 +324,56 @@ const editCouponActive = ref(true);
 const savingCouponEdit = ref(false);
 const deletingCoupon = ref(null);
 const deletingCouponLoading = ref(false);
+const adjustingCredits = ref(false);
+const creatingCreditPack = ref(false);
+const assigningMemberPlan = ref(false);
+
+const openCreateCoupon = () => {
+    editingCoupon.value = null;
+    creatingCoupon.value = true;
+    if (window.location.pathname !== '/admin/coupons/create') {
+        window.history.pushState({}, '', '/admin/coupons/create');
+    }
+};
+
+const closeCouponForm = () => {
+    creatingCoupon.value = false;
+    editingCoupon.value = null;
+    if (window.location.pathname !== '/admin/coupons') {
+        window.history.pushState({}, '', '/admin/coupons');
+    }
+};
 
 const openEditCoupon = (coupon) => {
+    creatingCoupon.value = false;
     editingCoupon.value = coupon;
     editCouponActive.value = Boolean(coupon.is_active);
+    if (window.location.pathname !== `/admin/coupons/${coupon.id}/edit`) {
+        window.history.pushState({}, '', `/admin/coupons/${coupon.id}/edit`);
+    }
+};
+
+const saveCouponForm = async (payload) => {
+    savingCouponEdit.value = true;
+    try {
+        if (editingCoupon.value) {
+            const res = await apiRequest(`/admin/sales/coupons/${editingCoupon.value.id}`, 'PATCH', payload);
+            const idx = couponsList.value.findIndex((c) => c.id === editingCoupon.value.id);
+            if (idx !== -1) {
+                couponsList.value[idx] = res.coupon;
+            }
+            toast.success('Coupon updated');
+        } else {
+            const res = await apiRequest('/admin/sales/coupons', 'POST', payload);
+            couponsList.value.unshift(res.coupon);
+            toast.success('Coupon created');
+        }
+        closeCouponForm();
+    } catch (err) {
+        toast.error(editingCoupon.value ? 'Failed to update coupon' : 'Failed to create coupon', err.message);
+    } finally {
+        savingCouponEdit.value = false;
+    }
 };
 
 const saveCouponEdit = async () => {
@@ -422,7 +538,6 @@ const updatePaymentStatus = async (payment, status) => {
             <PageHeader title="Orders">
                 <template #actions>
                     <Button @click="creatingOrder = true">
-                        <Plus class="w-4 h-4 mr-1.5" />
                         Create Order
                     </Button>
                 </template>
@@ -565,37 +680,57 @@ const updatePaymentStatus = async (payment, status) => {
             v-if="!creatingOrder && !viewingOrder && !editingOrder"
             :rows="paymentsList"
             :columns="orderColumns"
+            :filters="[
+                {
+                    key: 'status',
+                    label: 'Status',
+                    options: [
+                        { label: 'Paid', value: 'paid' },
+                        { label: 'Pending', value: 'pending' },
+                        { label: 'Failed', value: 'failed' },
+                        { label: 'Refunded', value: 'refunded' },
+                    ],
+                },
+            ]"
             :get-row-id="(row) => String(row.id)"
             search-placeholder="Search orders by member, item, or status..."
             empty-title="No orders recorded yet"
         >
             <template #cell-id="{ row }">
-                <span class="text-xs">#{{ row.id }}</span>
+                <span class="font-mono text-xs text-muted-foreground">#{{ row.id }}</span>
             </template>
             <template #cell-member="{ row }">
-                {{ row.user?.email || 'Guest' }}
+                <EntityCell
+                    variant="user"
+                    :title="row.user?.name || row.user?.email || 'Guest'"
+                    :meta="`#${row.id}`"
+                    :subtitle="row.user?.email || 'Guest checkout'"
+                    :avatar-url="row.user?.avatar_url || row.user?.avatarUrl"
+                />
             </template>
             <template #cell-item="{ row }">
-                <span class="text-xs">{{ row.plan?.name || row.credit_pack?.name || 'Custom' }}</span>
+                <span class="text-sm">{{ row.plan?.name || row.credit_pack?.name || 'Custom' }}</span>
             </template>
             <template #cell-amount_cents="{ row }">
-                <span class="text-xs">{{ formatCurrency(row.amount_cents / 100, row.currency || 'USD') }}</span>
+                <span class="text-sm font-medium">{{ formatCurrency(row.amount_cents / 100, row.currency || 'USD') }}</span>
             </template>
             <template #cell-status="{ row }">
-                <StatusBadge :status="row.status === 'paid' ? 'success' : (row.status === 'pending' ? 'warning' : 'error')" :label="row.status" />
+                <Badge
+                    :variant="row.status === 'paid' ? 'success' : (row.status === 'pending' ? 'warning' : (row.status === 'refunded' ? 'info' : 'destructive'))"
+                    class="capitalize"
+                >
+                    {{ row.status }}
+                </Badge>
             </template>
             <template #actions="{ row }">
-                <div class="flex items-center justify-end gap-1">
-                    <Button variant="ghost" size="sm" title="View order" @click="viewingOrder = row">
-                        <Eye class="w-4 h-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm" title="Edit order" @click="openEditOrder(row)">
-                        <Pencil class="w-4 h-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm" title="Delete order" @click="deletingOrder = row">
-                        <Trash2 class="w-4 h-4 text-destructive" />
-                    </Button>
-                </div>
+                <ActionMenu
+                    variant="dots"
+                    :items="[
+                        { label: 'View', icon: Eye, onSelect: () => { viewingOrder = row; } },
+                        { label: 'Edit', icon: Pencil, onSelect: () => openEditOrder(row) },
+                        { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => { deletingOrder = row; } },
+                    ]"
+                />
             </template>
         </DataTable>
 
@@ -740,83 +875,38 @@ const updatePaymentStatus = async (payment, status) => {
 
     <!-- Sales: Member Plans -->
     <div v-if="activeTab === 'sales-member-plans'" class="space-y-6">
-        <PageHeader title="Member Plans" />
-
-        <FormSection title="Assign Plan to Member" description="Grant immediate subscription access.">
-            <div class="grid sm:grid-cols-4 gap-3">
-                <FormField label="Member">
-                    <Select
-                        :model-value="newMemberPlan.user_id ? String(newMemberPlan.user_id) : undefined"
-                        @update:model-value="(v) => (newMemberPlan.user_id = v)"
-                    >
-                        <SelectTrigger>
-                            <SelectValue placeholder="Select user..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem v-for="u in userRows" :key="u.id" :value="String(u.id)">{{ u.name }}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
-                <FormField label="Plan">
-                    <Select
-                        :model-value="newMemberPlan.plan_id ? String(newMemberPlan.plan_id) : undefined"
-                        @update:model-value="(v) => (newMemberPlan.plan_id = v)"
-                    >
-                        <SelectTrigger>
-                            <SelectValue placeholder="Select plan..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem v-for="p in plansList" :key="p.id" :value="String(p.id)">{{ p.name }}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
-                <FormField label="Cycle">
-                    <Select v-model="newMemberPlan.billing_cycle">
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="monthly">monthly</SelectItem>
-                            <SelectItem value="yearly">yearly</SelectItem>
-                            <SelectItem value="lifetime">lifetime</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
-                <FormField label="Status">
-                    <Select v-model="newMemberPlan.status">
-                        <SelectTrigger>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="active">active</SelectItem>
-                            <SelectItem value="trialing">trialing</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
-            </div>
-            <div class="flex justify-end">
-                <Button :disabled="!newMemberPlan.user_id || !newMemberPlan.plan_id" @click="assignMemberPlan">Assign Plan</Button>
-            </div>
-        </FormSection>
+        <PageHeader title="Subscriptions">
+            <template #actions>
+                <Button @click="assigningMemberPlan = true">Assign Plan</Button>
+            </template>
+        </PageHeader>
 
         <DataTable
             :rows="memberPlansList"
             :columns="memberPlanColumns"
             :get-row-id="(row) => String(row.id)"
-            search-placeholder="Search member plans..."
-            empty-title="No member plans assigned yet"
+            search-placeholder="Search subscriptions..."
+            empty-title="No subscriptions assigned yet"
         >
             <template #cell-member="{ row }">
-                {{ row.user?.email }}
+                <EntityCell
+                    variant="user"
+                    :title="row.user?.name || row.user?.email || 'User'"
+                    :meta="row.user?.id ? `#${row.user.id}` : undefined"
+                    :subtitle="row.user?.email"
+                    :avatar-url="row.user?.avatar_url || row.user?.avatarUrl"
+                />
             </template>
             <template #cell-plan="{ row }">
                 <span class="font-medium">{{ row.plan?.name }}</span>
             </template>
             <template #cell-billing_cycle="{ row }">
-                <span class="text-xs">{{ row.billing_cycle }}</span>
+                <span class="text-xs capitalize">{{ row.billing_cycle }}</span>
             </template>
             <template #cell-status="{ row }">
-                <StatusBadge :status="row.status === 'active' ? 'success' : 'warning'" :label="row.status" />
+                <Badge :variant="row.status === 'active' ? 'success' : (row.status === 'trialing' ? 'warning' : 'info')" class="capitalize">
+                    {{ row.status }}
+                </Badge>
             </template>
             <template #actions="{ row }">
                 <Select :model-value="row.status" @update:model-value="(v) => updateMemberPlanStatus(row, v)">
@@ -832,76 +922,186 @@ const updatePaymentStatus = async (payment, status) => {
                 </Select>
             </template>
         </DataTable>
+
+        <Dialog :open="assigningMemberPlan" @update:open="(v) => { assigningMemberPlan = v; }">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Assign Plan to Member</DialogTitle>
+                    <DialogDescription>Grant immediate subscription access.</DialogDescription>
+                </DialogHeader>
+                <div class="grid sm:grid-cols-2 gap-3 py-2">
+                    <FormField label="Member">
+                        <Select
+                            :model-value="newMemberPlan.user_id ? String(newMemberPlan.user_id) : undefined"
+                            @update:model-value="(v) => (newMemberPlan.user_id = v)"
+                        >
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select user..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem v-for="u in userRows" :key="u.id" :value="String(u.id)">{{ u.name }}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormField>
+                    <FormField label="Plan">
+                        <Select
+                            :model-value="newMemberPlan.plan_id ? String(newMemberPlan.plan_id) : undefined"
+                            @update:model-value="(v) => (newMemberPlan.plan_id = v)"
+                        >
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select plan..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem v-for="p in plansList" :key="p.id" :value="String(p.id)">{{ p.name }}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormField>
+                    <FormField label="Cycle">
+                        <Select v-model="newMemberPlan.billing_cycle">
+                            <SelectTrigger>
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="monthly">monthly</SelectItem>
+                                <SelectItem value="yearly">yearly</SelectItem>
+                                <SelectItem value="lifetime">lifetime</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormField>
+                    <FormField label="Status">
+                        <Select v-model="newMemberPlan.status">
+                            <SelectTrigger>
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="active">active</SelectItem>
+                                <SelectItem value="trialing">trialing</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormField>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" @click="assigningMemberPlan = false">Cancel</Button>
+                    <Button :disabled="!newMemberPlan.user_id || !newMemberPlan.plan_id" @click="async () => { await assignMemberPlan(); assigningMemberPlan = false; }">
+                        Assign Plan
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 
     <!-- Sales: Plans -->
     <div v-if="activeTab === 'sales-plans'" class="space-y-6">
-        <PageHeader title="Plans" />
+        <template v-if="!creatingPlan && !editingPlan">
+            <PageHeader title="Plans">
+                <template #actions>
+                    <Button @click="openCreatePlan">
+                        Create Plan
+                    </Button>
+                </template>
+            </PageHeader>
 
-        <FormSection title="Create Plan" description="Define pricing and daily processing limits.">
-            <div class="grid sm:grid-cols-3 gap-3">
-                <FormField label="Name"><Input v-model="newPlan.name" placeholder="Pro" /></FormField>
-                <FormField label="Monthly (cents)"><Input v-model="newPlan.price_monthly_cents" type="number" /></FormField>
-                <FormField label="Yearly (cents)"><Input v-model="newPlan.price_yearly_cents" type="number" /></FormField>
-            </div>
-            <div class="grid sm:grid-cols-3 gap-3">
-                <FormField label="Jobs / Day"><Input v-model="newPlan.jobs_per_day" type="number" /></FormField>
-                <FormField label="Max File (MB)"><Input v-model="newPlan.max_file_size_mb" type="number" /></FormField>
-                <FormField label="Max Files / Job"><Input v-model="newPlan.max_files_per_job" type="number" /></FormField>
-            </div>
-            <div class="flex justify-end">
-                <Button :disabled="!newPlan.name" @click="createPlan"><Plus class="w-4 h-4 mr-1.5" />Create Plan</Button>
-            </div>
-        </FormSection>
+            <DataTable
+                :rows="plansList"
+                :columns="[
+                    { id: 'name', header: 'Plan', accessorKey: 'name', sortable: true },
+                    { id: 'price_monthly_cents', header: 'Monthly', accessorKey: 'price_monthly_cents', sortable: true },
+                    { id: 'price_yearly_cents', header: 'Yearly', accessorKey: 'price_yearly_cents', sortable: true },
+                    { id: 'quotas', header: 'Limits', accessorKey: 'jobs_per_day', sortable: true },
+                    { id: 'is_active', header: 'Status', accessorKey: 'is_active', sortable: true },
+                ]"
+                :filters="[
+                    {
+                        key: 'is_active',
+                        label: 'Status',
+                        options: [
+                            { label: 'Active', value: 'true' },
+                            { label: 'Inactive', value: 'false' },
+                        ],
+                    },
+                ]"
+                :get-row-id="(row) => String(row.id)"
+                search-placeholder="Search plans by name or slug..."
+                empty-title="No plans created yet"
+            >
+                <template #cell-name="{ row }">
+                    <div class="flex items-center gap-2">
+                        <div>
+                            <p class="font-medium leading-tight">{{ row.name }}</p>
+                            <p class="text-xs text-muted-foreground">{{ row.slug }}</p>
+                        </div>
+                        <Badge v-if="row.is_featured" variant="default">Featured</Badge>
+                    </div>
+                </template>
+                <template #cell-price_monthly_cents="{ row }">
+                    <span class="text-sm font-medium">{{ formatCurrency(row.price_monthly_cents / 100, row.currency || 'USD') }}</span>
+                </template>
+                <template #cell-price_yearly_cents="{ row }">
+                    <span class="text-sm">{{ formatCurrency(row.price_yearly_cents / 100, row.currency || 'USD') }}</span>
+                </template>
+                <template #cell-quotas="{ row }">
+                    <span class="text-xs text-muted-foreground">{{ row.jobs_per_day }}/day &middot; {{ row.max_file_size_mb }}MB &middot; {{ row.max_files_per_job }} files</span>
+                </template>
+                <template #cell-is_active="{ row }">
+                    <Badge :variant="row.is_active ? 'success' : 'info'">
+                        {{ row.is_active ? 'Active' : 'Inactive' }}
+                    </Badge>
+                </template>
+                <template #actions="{ row }">
+                    <ActionMenu
+                        variant="dots"
+                        :items="[
+                            { label: 'Edit', icon: Pencil, onSelect: () => openEditPlan(row) },
+                            { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => { deletingPlan = row; } },
+                        ]"
+                    />
+                </template>
+            </DataTable>
+        </template>
 
-        <DataTable
-            :rows="plansList"
-            :columns="planColumns"
-            :get-row-id="(row) => String(row.id)"
-            :show-toolbar="false"
-            empty-title="No plans created yet"
-        >
-            <template #cell-name="{ row }">
-                <span class="font-medium">{{ row.name }}</span>
-            </template>
-            <template #cell-price_monthly_cents="{ row }">
-                <span class="text-xs">{{ formatCurrency(row.price_monthly_cents / 100, row.currency || 'USD') }}</span>
-            </template>
-            <template #cell-price_yearly_cents="{ row }">
-                <span class="text-xs">{{ formatCurrency(row.price_yearly_cents / 100, row.currency || 'USD') }}</span>
-            </template>
-            <template #cell-quotas="{ row }">
-                <span class="text-xs">{{ row.jobs_per_day }}/day &middot; {{ row.max_file_size_mb }}MB</span>
-            </template>
-            <template #actions="{ row }">
-                <Button variant="ghost" size="sm" @click="deletePlan(row.id)">
-                    <Trash2 class="text-destructive" />
-                </Button>
-            </template>
-        </DataTable>
+        <PlanFormPage
+            v-else
+            :plan="editingPlan"
+            :saving="savingPlan"
+            @cancel="closePlanForm"
+            @save="savePlanForm"
+        />
+
+        <ConfirmDialog
+            :open="Boolean(deletingPlan)"
+            title="Delete Plan"
+            :description="`Are you sure you want to delete plan ${deletingPlan?.name}? This action cannot be undone.`"
+            confirm-label="Delete"
+            variant="destructive"
+            :loading="deletingPlanLoading"
+            @update:open="(v) => { if (!v) deletingPlan = null; }"
+            @confirm="confirmDeletePlan"
+        />
     </div>
 
     <!-- Sales: Credit Packs -->
     <div v-if="activeTab === 'sales-credit-packs'" class="space-y-6">
-        <PageHeader title="Credit Packs" />
-
-        <FormSection title="Add Credit Pack" description="Define credit amount and price.">
-            <div class="grid sm:grid-cols-4 gap-3">
-                <FormField label="Pack Name"><Input v-model="newCreditPack.name" placeholder="100 Credits" /></FormField>
-                <FormField label="Credits"><Input v-model="newCreditPack.credits" type="number" min="1" /></FormField>
-                <FormField label="Price (cents)"><Input v-model="newCreditPack.price_cents" type="number" min="0" /></FormField>
-                <FormField label="Currency"><Input v-model="newCreditPack.currency" maxlength="3" /></FormField>
-            </div>
-            <div class="flex justify-end">
-                <Button :disabled="!newCreditPack.name" @click="createCreditPack"><Plus class="w-4 h-4 mr-1.5" />Add Pack</Button>
-            </div>
-        </FormSection>
+        <PageHeader title="Credit Packs">
+            <template #actions>
+                <Button @click="creatingCreditPack = true">Add Credit Pack</Button>
+            </template>
+        </PageHeader>
 
         <DataTable
             :rows="creditPacksList"
             :columns="creditPackColumns"
+            :filters="[
+                {
+                    key: 'is_active',
+                    label: 'Status',
+                    options: [
+                        { label: 'Active', value: 'true' },
+                        { label: 'Inactive', value: 'false' },
+                    ],
+                },
+            ]"
             :get-row-id="(row) => String(row.id)"
-            :show-toolbar="false"
+            search-placeholder="Search credit packs by name..."
             empty-title="No credit packs yet"
         >
             <template #cell-name="{ row }">
@@ -919,49 +1119,57 @@ const updatePaymentStatus = async (payment, status) => {
                 </Button>
             </template>
         </DataTable>
+
+        <Dialog :open="creatingCreditPack" @update:open="(v) => { creatingCreditPack = v; }">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Add Credit Pack</DialogTitle>
+                    <DialogDescription>Define credit amount and price.</DialogDescription>
+                </DialogHeader>
+                <div class="grid sm:grid-cols-2 gap-3 py-2">
+                    <FormField label="Pack Name"><Input v-model="newCreditPack.name" placeholder="100 Credits" /></FormField>
+                    <FormField label="Credits"><Input v-model="newCreditPack.credits" type="number" min="1" /></FormField>
+                    <FormField label="Price (cents)"><Input v-model="newCreditPack.price_cents" type="number" min="0" /></FormField>
+                    <FormField label="Currency"><Input v-model="newCreditPack.currency" maxlength="3" /></FormField>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" @click="creatingCreditPack = false">Cancel</Button>
+                    <Button :disabled="!newCreditPack.name" @click="async () => { await createCreditPack(); creatingCreditPack = false; }">
+                        Add Pack
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 
     <!-- Sales: Credit Ledger -->
     <div v-if="activeTab === 'sales-credit-ledger'" class="space-y-6">
-        <PageHeader title="Credit Ledger" />
-
-        <FormSection title="Adjust Member Credits" description="Atomically updates user balance and appends a ledger entry.">
-            <div class="grid sm:grid-cols-3 gap-3">
-                <FormField label="Member">
-                    <Select
-                        :model-value="newCreditAdjust.user_id ? String(newCreditAdjust.user_id) : undefined"
-                        @update:model-value="(v) => (newCreditAdjust.user_id = v)"
-                    >
-                        <SelectTrigger>
-                            <SelectValue placeholder="Select user..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem v-for="u in userRows" :key="u.id" :value="String(u.id)">{{ u.name }} ({{ u.credits }} cr)</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FormField>
-                <FormField label="Delta (+/-)"><Input v-model="newCreditAdjust.delta" type="number" /></FormField>
-                <FormField label="Reason"><Input v-model="newCreditAdjust.reason" /></FormField>
-            </div>
-            <div class="flex justify-end">
-                <Button :disabled="!newCreditAdjust.user_id || !newCreditAdjust.delta" @click="adjustCredits">Apply Adjustment</Button>
-            </div>
-        </FormSection>
+        <PageHeader title="Credit History">
+            <template #actions>
+                <Button @click="adjustingCredits = true">Adjust Credits</Button>
+            </template>
+        </PageHeader>
 
         <DataTable
             :rows="creditLedgersList"
             :columns="creditLedgerColumns"
             :get-row-id="(row) => String(row.id)"
-            search-placeholder="Search credit ledger..."
+            search-placeholder="Search credit history..."
             empty-title="No ledger entries yet"
         >
             <template #cell-member="{ row }">
-                {{ row.user?.email }}
+                <EntityCell
+                    variant="user"
+                    :title="row.user?.name || row.user?.email || 'User'"
+                    :meta="row.user?.id ? `#${row.user.id}` : undefined"
+                    :subtitle="row.user?.email"
+                    :avatar-url="row.user?.avatar_url || row.user?.avatarUrl"
+                />
             </template>
             <template #cell-delta="{ row }">
-                <span class="text-xs" :class="row.delta >= 0 ? 'text-emerald-600' : 'text-red-600'">
+                <Badge :variant="row.delta >= 0 ? 'success' : 'destructive'">
                     {{ row.delta >= 0 ? '+' : '' }}{{ row.delta }}
-                </span>
+                </Badge>
             </template>
             <template #cell-balance_after="{ row }">
                 <span class="text-xs">{{ row.balance_after }}</span>
@@ -973,6 +1181,40 @@ const updatePaymentStatus = async (payment, status) => {
                 <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>
             </template>
         </DataTable>
+
+        <Dialog :open="adjustingCredits" @update:open="(v) => { adjustingCredits = v; }">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Adjust Member Credits</DialogTitle>
+                    <DialogDescription>Atomically updates user balance and appends a ledger entry.</DialogDescription>
+                </DialogHeader>
+                <div class="space-y-4 py-2">
+                    <FormField label="Member">
+                        <Select
+                            :model-value="newCreditAdjust.user_id ? String(newCreditAdjust.user_id) : undefined"
+                            @update:model-value="(v) => (newCreditAdjust.user_id = v)"
+                        >
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select user..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem v-for="u in userRows" :key="u.id" :value="String(u.id)">{{ u.name }} ({{ u.credits }} cr)</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </FormField>
+                    <div class="grid sm:grid-cols-2 gap-3">
+                        <FormField label="Delta (+/-)"><Input v-model="newCreditAdjust.delta" type="number" /></FormField>
+                        <FormField label="Reason"><Input v-model="newCreditAdjust.reason" /></FormField>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" @click="adjustingCredits = false">Cancel</Button>
+                    <Button :disabled="!newCreditAdjust.user_id || !newCreditAdjust.delta" @click="async () => { await adjustCredits(); adjustingCredits = false; }">
+                        Apply Adjustment
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 
     <!-- Sales: Coupons -->
@@ -980,8 +1222,7 @@ const updatePaymentStatus = async (payment, status) => {
         <template v-if="!creatingCoupon && !viewingCoupon && !editingCoupon">
             <PageHeader title="Coupons">
                 <template #actions>
-                    <Button @click="creatingCoupon = true">
-                        <Plus class="w-4 h-4 mr-1.5" />
+                    <Button @click="openCreateCoupon">
                         Create Coupon
                     </Button>
                 </template>
@@ -990,98 +1231,65 @@ const updatePaymentStatus = async (payment, status) => {
             <DataTable
                 :rows="couponsList"
                 :columns="couponColumns"
+                :filters="[
+                    {
+                        key: 'is_active',
+                        label: 'Status',
+                        options: [
+                            { label: 'Active', value: 'true' },
+                            { label: 'Inactive', value: 'false' },
+                        ],
+                    },
+                    {
+                        key: 'discount_type',
+                        label: 'Type',
+                        options: [
+                            { label: 'Percent', value: 'percent' },
+                            { label: 'Fixed', value: 'fixed' },
+                        ],
+                    },
+                ]"
                 :get-row-id="(row) => String(row.id)"
-                search-placeholder="Search coupons..."
+                search-placeholder="Search coupons by code..."
                 empty-title="No coupons created yet"
             >
                 <template #cell-code="{ row }">
-                    <span class="font-semibold">{{ row.code }}</span>
+                    <span class="font-mono font-semibold">{{ row.code }}</span>
                 </template>
                 <template #cell-discount="{ row }">
-                    <span class="text-xs">{{ row.discount_type === 'percent' ? `${row.discount_value}%` : `${row.discount_value} cents` }}</span>
+                    <Badge variant="outline">
+                        {{ row.discount_type === 'percent' ? `${row.discount_value}%` : `${row.discount_value} cents` }}
+                    </Badge>
                 </template>
                 <template #cell-uses="{ row }">
-                    <span class="text-xs">{{ row.used_count }} / {{ row.max_uses || '∞' }}</span>
+                    <span class="text-xs text-muted-foreground">{{ row.used_count }} / {{ row.max_uses || '∞' }}</span>
                 </template>
                 <template #cell-is_active="{ row }">
-                    <Switch :model-value="row.is_active" @update:model-value="toggleCoupon(row)" />
+                    <Badge :variant="row.is_active ? 'success' : 'info'">
+                        {{ row.is_active ? 'Active' : 'Inactive' }}
+                    </Badge>
                 </template>
                 <template #actions="{ row }">
-                    <div class="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="sm" title="View coupon" @click="viewingCoupon = row">
-                            <Eye class="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm" title="Edit coupon" @click="openEditCoupon(row)">
-                            <Pencil class="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm" title="Delete coupon" @click="deletingCoupon = row">
-                            <Trash2 class="w-4 h-4 text-destructive" />
-                        </Button>
-                    </div>
+                    <ActionMenu
+                        variant="dots"
+                        :items="[
+                            { label: 'View', icon: Eye, onSelect: () => { viewingCoupon = row; } },
+                            { label: 'Edit', icon: Pencil, onSelect: () => openEditCoupon(row) },
+                            { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => { deletingCoupon = row; } },
+                        ]"
+                    />
                 </template>
             </DataTable>
         </template>
 
-        <!-- Create Coupon Page -->
-        <template v-else-if="creatingCoupon">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2 text-sm">
-                    <button type="button" class="font-semibold text-foreground hover:underline" @click="creatingCoupon = false">
-                        Coupons
-                    </button>
-                    <span class="text-muted-foreground">&gt;</span>
-                    <span class="text-muted-foreground">Create Coupon</span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <Button variant="outline" @click="creatingCoupon = false">Cancel</Button>
-                    <Button :disabled="!newCoupon.code" @click="async () => { await createCoupon(); creatingCoupon = false; }">
-                        Create Coupon
-                    </Button>
-                </div>
-            </div>
-
-            <div class="grid lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-8 space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle class="text-base">Coupon Details</CardTitle>
-                        </CardHeader>
-                        <CardContent class="grid sm:grid-cols-3 gap-4">
-                            <FormField label="Code" hint="Stored uppercase">
-                                <Input v-model="newCoupon.code" placeholder="SAVE20" class="uppercase" />
-                            </FormField>
-                            <FormField label="Discount Type">
-                                <Select v-model="newCoupon.discount_type">
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="percent">Percent (%)</SelectItem>
-                                        <SelectItem value="fixed">Fixed (cents)</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </FormField>
-                            <FormField label="Value">
-                                <Input v-model="newCoupon.discount_value" type="number" min="1" />
-                            </FormField>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                <div class="lg:col-span-4 space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle class="text-base">Usage Limits</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <FormField label="Max Uses (optional)">
-                                <Input v-model="newCoupon.max_uses" type="number" min="1" placeholder="Unlimited" />
-                            </FormField>
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
-        </template>
+        <!-- Create / Edit Coupon Page -->
+        <CouponFormPage
+            v-else-if="creatingCoupon || editingCoupon"
+            :coupon="editingCoupon"
+            :saving="savingCouponEdit"
+            @cancel="closeCouponForm"
+            @save="saveCouponForm"
+        />
 
         <!-- View Coupon Page -->
         <template v-else-if="viewingCoupon">
@@ -1132,55 +1340,6 @@ const updatePaymentStatus = async (payment, status) => {
                             <Badge :variant="viewingCoupon.is_active ? 'success' : 'info'">
                                 {{ viewingCoupon.is_active ? 'Active' : 'Inactive' }}
                             </Badge>
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
-        </template>
-
-        <!-- Edit Coupon Page -->
-        <template v-else-if="editingCoupon">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2 text-sm">
-                    <button type="button" class="font-semibold text-foreground hover:underline" @click="editingCoupon = null">
-                        Coupons
-                    </button>
-                    <span class="text-muted-foreground">&gt;</span>
-                    <span class="text-muted-foreground">Edit {{ editingCoupon.code }}</span>
-                </div>
-                <div class="flex items-center gap-2">
-                    <Button variant="outline" @click="editingCoupon = null">Cancel</Button>
-                    <Button :loading="savingCouponEdit" @click="saveCouponEdit">Save Changes</Button>
-                </div>
-            </div>
-
-            <div class="grid lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-8 space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle class="text-base">Coupon Details</CardTitle>
-                        </CardHeader>
-                        <CardContent class="space-y-3 text-sm">
-                            <div class="flex justify-between">
-                                <span class="text-muted-foreground">Code</span>
-                                <span class="font-semibold">{{ editingCoupon.code }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-muted-foreground">Discount</span>
-                                <span class="font-medium">{{ editingCoupon.discount_type === 'percent' ? `${editingCoupon.discount_value}%` : `${editingCoupon.discount_value} cents` }}</span>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                <div class="lg:col-span-4 space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle class="text-base">Status</CardTitle>
-                        </CardHeader>
-                        <CardContent class="flex items-center justify-between">
-                            <span class="text-sm font-medium">Active</span>
-                            <Switch v-model="editCouponActive" />
                         </CardContent>
                     </Card>
                 </div>

@@ -108,6 +108,7 @@ Route::middleware('auth')->group(function (): void {
 
         Route::prefix('sales')->name('sales.')->group(function (): void {
             Route::post('/plans', [SalesAdminController::class, 'storePlan'])->name('plans.store');
+            Route::patch('/plans/{plan}', [SalesAdminController::class, 'updatePlan'])->name('plans.update');
             Route::delete('/plans/{plan}', [SalesAdminController::class, 'destroyPlan'])->name('plans.destroy');
 
             Route::post('/member-plans', [SalesAdminController::class, 'assignMemberPlan'])->name('member-plans.store');
@@ -120,6 +121,7 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/credit-ledger', [SalesAdminController::class, 'adjustCredits'])->name('credit-ledger.store');
 
             Route::post('/coupons', [SalesAdminController::class, 'storeCoupon'])->name('coupons.store');
+            Route::patch('/coupons/{coupon}', [SalesAdminController::class, 'updateCoupon'])->name('coupons.update');
             Route::patch('/coupons/{coupon}/toggle', [SalesAdminController::class, 'toggleCoupon'])->name('coupons.toggle');
             Route::delete('/coupons/{coupon}', [SalesAdminController::class, 'destroyCoupon'])->name('coupons.destroy');
 

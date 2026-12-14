@@ -16,6 +16,46 @@ const form = useForm({
     password: '',
     remember: false,
 });
+
+const submit = async () => {
+    form.processing = true;
+    form.clearErrors();
+    try {
+        const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const res = await fetch('/login', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': token,
+            },
+            body: JSON.stringify({
+                email: form.email,
+                password: form.password,
+                remember: form.remember,
+            }),
+        });
+
+        if (res.status === 422) {
+            const data = await res.json();
+            if (data.errors) {
+                Object.entries(data.errors).forEach(([key, msgs]) => {
+                    form.setError(key, Array.isArray(msgs) ? msgs[0] : msgs);
+                });
+            }
+            return;
+        }
+
+        if (res.ok) {
+            window.location.href = res.redirected ? res.url : '/dashboard';
+            return;
+        }
+
+        form.setError('email', 'Unable to sign in. Please try again.');
+    } finally {
+        form.processing = false;
+    }
+};
 </script>
 
 <template>
@@ -23,7 +63,7 @@ const form = useForm({
 
     <AppLayout>
         <section class="max-w-md mx-auto px-4 py-14">
-            <form @submit.prevent="form.post('/login')" class="rounded-2xl border border-slate-200 bg-white p-7 space-y-5 shadow-xs">
+            <form @submit.prevent="submit" class="rounded-2xl border border-slate-200 bg-white p-7 space-y-5 shadow-xs">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-slate-950">Welcome back</h1>
                     <p class="text-sm text-slate-500 mt-1">Sign in to your PDFPilot workspace.</p>

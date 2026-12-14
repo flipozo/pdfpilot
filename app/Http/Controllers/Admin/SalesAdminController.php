@@ -52,6 +52,37 @@ class SalesAdminController extends Controller
         return response()->json(['ok' => true, 'plan' => $plan], 201);
     }
 
+    public function updatePlan(Request $request, Plan $plan): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'slug' => ['nullable', 'string', 'max:80', Rule::unique('plans', 'slug')->ignore($plan->id)],
+            'description' => ['nullable', 'string', 'max:500'],
+            'price_monthly_cents' => ['required', 'integer', 'min:0'],
+            'price_yearly_cents' => ['required', 'integer', 'min:0'],
+            'currency' => ['required', 'string', 'size:3', new ValidCurrency],
+            'stripe_price_monthly' => ['nullable', 'string', 'max:120'],
+            'stripe_price_yearly' => ['nullable', 'string', 'max:120'],
+            'jobs_per_day' => ['required', 'integer', 'min:1'],
+            'max_file_size_mb' => ['required', 'integer', 'min:1'],
+            'max_files_per_job' => ['required', 'integer', 'min:1'],
+            'is_active' => ['boolean'],
+            'is_featured' => ['boolean'],
+        ]);
+
+        $plan->update([
+            ...$validated,
+            'slug' => Str::slug(($validated['slug'] ?? null) ?: $validated['name']),
+            'currency' => strtoupper($validated['currency']),
+            'is_active' => (bool) ($validated['is_active'] ?? true),
+            'is_featured' => (bool) ($validated['is_featured'] ?? false),
+        ]);
+
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $plan->slug])->log('sales.plan_updated');
+
+        return response()->json(['ok' => true, 'plan' => $plan->fresh()]);
+    }
+
     public function destroyPlan(Request $request, Plan $plan): JsonResponse
     {
         $slug = $plan->slug;
@@ -177,10 +208,13 @@ class SalesAdminController extends Controller
     public function storeCoupon(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'title' => ['nullable', 'string', 'max:120'],
             'code' => ['required', 'string', 'max:60', Rule::unique('coupons', 'code')],
+            'priority' => ['nullable', 'integer', 'min:0'],
             'discount_type' => ['required', 'string', 'in:percent,fixed'],
             'discount_value' => ['required', 'integer', 'min:1'],
             'max_uses' => ['nullable', 'integer', 'min:1'],
+            'starts_at' => ['nullable', 'date'],
             'expires_at' => ['nullable', 'date'],
             'is_active' => ['boolean'],
         ]);
@@ -188,12 +222,39 @@ class SalesAdminController extends Controller
         $coupon = Coupon::query()->create([
             ...$validated,
             'code' => strtoupper($validated['code']),
+            'priority' => (int) ($validated['priority'] ?? 0),
             'is_active' => (bool) ($validated['is_active'] ?? true),
         ]);
 
         activity('admin')->causedBy($request->user())->withProperties(['target' => $coupon->code])->log('sales.coupon_created');
 
         return response()->json(['ok' => true, 'coupon' => $coupon], 201);
+    }
+
+    public function updateCoupon(Request $request, Coupon $coupon): JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => ['nullable', 'string', 'max:120'],
+            'code' => ['required', 'string', 'max:60', Rule::unique('coupons', 'code')->ignore($coupon->id)],
+            'priority' => ['nullable', 'integer', 'min:0'],
+            'discount_type' => ['required', 'string', 'in:percent,fixed'],
+            'discount_value' => ['required', 'integer', 'min:1'],
+            'max_uses' => ['nullable', 'integer', 'min:1'],
+            'starts_at' => ['nullable', 'date'],
+            'expires_at' => ['nullable', 'date'],
+            'is_active' => ['boolean'],
+        ]);
+
+        $coupon->update([
+            ...$validated,
+            'code' => strtoupper($validated['code']),
+            'priority' => (int) ($validated['priority'] ?? 0),
+            'is_active' => (bool) ($validated['is_active'] ?? true),
+        ]);
+
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $coupon->code])->log('sales.coupon_updated');
+
+        return response()->json(['ok' => true, 'coupon' => $coupon->fresh()]);
     }
 
     public function toggleCoupon(Coupon $coupon): JsonResponse

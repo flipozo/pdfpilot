@@ -91,6 +91,11 @@ const props = defineProps({
 
 const emit = defineEmits(['upgrade-required']);
 
+const isImageIcon = computed(() => {
+    const icon = props.tool.icon || '';
+    return icon.startsWith('http') || icon.startsWith('/') || icon.startsWith('data:');
+});
+
 const iconComponent = computed(() => ICON_MAP[props.tool.icon] || FileText);
 
 const categoryColorClass = computed(() => {
@@ -134,7 +139,16 @@ const handleClick = (event) => {
     >
         <div>
             <div class="flex items-start justify-between gap-2">
-                <div :class="['w-10 h-10 rounded-lg inline-flex items-center justify-center shadow-xs transition-transform group-hover:scale-105', categoryColorClass]">
+                <div
+                    v-if="isImageIcon"
+                    class="w-10 h-10 rounded-lg inline-flex items-center justify-center overflow-hidden transition-transform group-hover:scale-105"
+                >
+                    <img :src="tool.icon" :alt="tool.name" class="w-10 h-10 object-contain" />
+                </div>
+                <div
+                    v-else
+                    :class="['w-10 h-10 rounded-lg inline-flex items-center justify-center shadow-xs transition-transform group-hover:scale-105', categoryColorClass]"
+                >
                     <component :is="iconComponent" class="w-5 h-5" />
                 </div>
                 <span

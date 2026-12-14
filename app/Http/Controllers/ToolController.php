@@ -24,15 +24,17 @@ class ToolController extends Controller
             abort(404);
         }
 
+        $effective = $availability->applyOverrides($slug, $tool);
+
         return Inertia::render('Tools/Show', [
             'tool' => [
                 'slug' => $slug,
-                'name' => $tool['name'],
-                'category' => $tool['category'],
-                'description' => $tool['description'],
+                'name' => $effective['name'],
+                'category' => $effective['category'],
+                'description' => $effective['description'],
                 'notice' => $tool['notice'] ?? null,
-                'icon' => $tool['icon'],
-                'tier' => $tool['tier'] ?? 'free',
+                'icon' => $effective['icon'],
+                'tier' => $effective['tier'],
                 'accepted_mimes' => $tool['accepted_mimes'] ?? [],
                 'min_files' => (int) ($tool['min_files'] ?? 1),
                 'max_files' => (int) ($tool['max_files'] ?? 10),

@@ -15,15 +15,7 @@ class HomeController extends Controller
         $tools = [];
 
         foreach ($rawTools as $slug => $tool) {
-            $tools[] = [
-                'slug' => $slug,
-                'name' => $tool['name'],
-                'category' => $tool['category'],
-                'description' => $tool['description'],
-                'icon' => $tool['icon'],
-                'enabled' => $availability->isEnabled($slug, $tool),
-                'tier' => $tool['tier'] ?? 'free',
-            ];
+            $tools[] = $availability->applyOverrides($slug, $tool);
         }
 
         return Inertia::render('Home', [

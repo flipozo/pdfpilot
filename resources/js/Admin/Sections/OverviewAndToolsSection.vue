@@ -1,12 +1,16 @@
 <script setup>
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import {
+    ActionMenu,
+    Badge,
     Button,
     Card,
     CardContent,
     CardHeader,
     CardTitle,
     DataTable,
+    FormField,
+    Input,
     PageHeader,
     Select,
     SelectContent,
@@ -16,6 +20,7 @@ import {
     StatsCard,
     StatusBadge,
     Switch,
+    Textarea,
     useToast,
 } from '@flipozo/admin-ui';
 import {
@@ -25,11 +30,14 @@ import {
     FileText,
     Layers,
     LayoutDashboard,
+    Pencil,
     Settings,
     Trash2,
+    Upload,
     Users,
     Wrench,
 } from '@lucide/vue';
+import ToolEditPage from './ToolEditPage.vue';
 import { apiRequest, jobStatusMap } from '../api';
 
 const props = defineProps({
@@ -45,6 +53,40 @@ const emit = defineEmits(['navigate-tab']);
 const toast = useToast();
 const cleaning = ref(false);
 const activityFilter = ref('all');
+const editingTool = ref(null);
+
+const openEditTool = (tool) => {
+    editingTool.value = tool;
+    if (window.location.pathname !== `/admin/tools/${tool.slug}/edit`) {
+        window.history.pushState({}, '', `/admin/tools/${tool.slug}/edit`);
+    }
+};
+
+const closeEditTool = () => {
+    editingTool.value = null;
+    if (window.location.pathname !== '/admin/tools') {
+        window.history.pushState({}, '', '/admin/tools');
+    }
+};
+
+onMounted(() => {
+    const match = window.location.pathname.match(/^\/admin\/tools\/([^/]+)\/edit$/);
+    if (match) {
+        const tool = toolsList.value.find((t) => t.slug === match[1]);
+        if (tool) {
+            openEditTool(tool);
+        }
+    }
+});
+
+const saveEditedTool = async (payload) => {
+    if (!editingTool.value) {
+        return;
+    }
+    Object.assign(editingTool.value, payload);
+    await saveToolOverrides();
+    closeEditTool();
+};
 
 const filteredRecentJobs = () => {
     const jobs = props.recentJobs || [];
@@ -62,7 +104,45 @@ const jobColumns = [
     { id: 'created_at', header: 'Created', accessorKey: 'created_at', sortable: true },
 ];
 
+const jobFilters = [
+    {
+        key: 'status',
+        label: 'Status',
+        options: [
+            { label: 'Done', value: 'done' },
+            { label: 'Processing', value: 'processing' },
+            { label: 'Pending', value: 'pending' },
+            { label: 'Failed', value: 'failed' },
+        ],
+    },
+    {
+        key: 'tier',
+        label: 'Tier',
+        options: [
+            { label: 'Free', value: 'free' },
+            { label: 'Pro', value: 'pro' },
+        ],
+    },
+];
+
+const toolMeta = (slug) => toolsList.value.find((t) => t.slug === slug) || null;
+const isImageIconPath = (icon) => Boolean(icon && (icon.startsWith('http') || icon.startsWith('/') || icon.startsWith('data:')));
+const jobStatusBadgeVariant = (status) => {
+    const s = String(status || '').toLowerCase();
+    if (s === 'done' || s === 'completed') {
+        return 'success';
+    }
+    if (s === 'failed' || s === 'error') {
+        return 'destructive';
+    }
+    if (s === 'processing' || s === 'pending' || s === 'queued') {
+        return 'warning';
+    }
+    return 'info';
+};
+
 const toolColumns = [
+    { id: 'icon', header: 'Icon', accessorKey: 'icon' },
     { id: 'name', header: 'Tool', accessorKey: 'name', sortable: true },
     { id: 'category', header: 'Category', accessorKey: 'category', sortable: true },
     { id: 'tier', header: 'Tier', accessorKey: 'tier', sortable: true },
@@ -106,7 +186,13 @@ const saveToolOverrides = async () => {
     try {
         const overrides = {};
         for (const t of toolsList.value) {
-            overrides[t.slug] = { enabled: Boolean(t.enabled), tier: t.tier };
+            overrides[t.slug] = {
+                enabled: Boolean(t.enabled),
+                tier: t.tier,
+                name: t.name,
+                description: t.description,
+                icon: t.icon,
+            };
         }
         await apiRequest('/admin/settings', 'PATCH', {
             ...props.form,
@@ -173,7 +259,7 @@ const saveToolOverrides = async () => {
                             <span class="font-medium">{{ row.tool }}</span>
                         </template>
                         <template #cell-status="{ row }">
-                            <StatusBadge :status="jobStatusMap(row.status)" :label="row.status" />
+                            <Badge :variant="jobStatusBadgeVariant(row.status)" class="capitalize">{{ row.status }}</Badge>
                         </template>
                         <template #cell-created_at="{ row }">
                             <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>
@@ -185,7 +271,7 @@ const saveToolOverrides = async () => {
             <!-- Right Sidebar Column: Getting Started & Recent Activities -->
             <div class="lg:col-span-4">
                 <Card>
-                    <div class="p-5 space-y-3">
+                    <div class="p-4 space-y-3">
                         <h3 class="text-sm font-semibold text-foreground">Getting Started</h3>
                         <div class="space-y-1">
                             <button
@@ -231,7 +317,7 @@ const saveToolOverrides = async () => {
                         </div>
                     </div>
 
-                    <div class="border-t border-dashed border-border p-5 space-y-4">
+                    <div class="border-t border-dashed border-border p-4 space-y-4">
                         <div>
                             <h3 class="text-sm font-semibold text-foreground">Recent Activities</h3>
                             <p class="text-xs text-muted-foreground">{{ recentJobs.length }} new activities</p>
@@ -298,19 +384,39 @@ const saveToolOverrides = async () => {
         <DataTable
             :rows="recentJobs"
             :columns="jobColumns"
+            :filters="jobFilters"
             :get-row-id="(row) => String(row.id)"
             search-placeholder="Search jobs by ID, tool, or status..."
             empty-title="No jobs recorded yet"
             empty-description="Processed PDF and image jobs will appear here."
         >
             <template #cell-id="{ row }">
-                <span class="text-xs">{{ row.id }}</span>
+                <span class="font-mono text-xs text-muted-foreground" :title="String(row.id)">
+                    #{{ String(row.id).slice(0, 8) }}
+                </span>
             </template>
             <template #cell-tool="{ row }">
-                <span class="font-medium">{{ row.tool }}</span>
+                <div class="flex items-center gap-2.5">
+                    <img
+                        v-if="isImageIconPath(toolMeta(row.tool)?.icon)"
+                        :src="toolMeta(row.tool).icon"
+                        :alt="toolMeta(row.tool)?.name || row.tool"
+                        class="h-6 w-6 object-contain shrink-0"
+                    />
+                    <div class="min-w-0">
+                        <p class="font-medium leading-tight truncate">{{ toolMeta(row.tool)?.name || row.tool }}</p>
+                        <p class="text-xs text-muted-foreground truncate">{{ row.tool }}</p>
+                    </div>
+                </div>
             </template>
             <template #cell-status="{ row }">
-                <StatusBadge :status="jobStatusMap(row.status)" :label="row.status" />
+                <Badge :variant="jobStatusBadgeVariant(row.status)" class="capitalize">{{ row.status }}</Badge>
+            </template>
+            <template #cell-plan="{ row }">
+                <Badge variant="outline" class="capitalize">{{ row.plan || 'guest' }}</Badge>
+            </template>
+            <template #cell-tier="{ row }">
+                <Badge :variant="row.tier === 'pro' ? 'default' : 'info'" class="capitalize">{{ row.tier || 'free' }}</Badge>
             </template>
             <template #cell-created_at="{ row }">
                 <span class="text-xs text-muted-foreground">{{ row.created_at }}</span>
@@ -320,49 +426,71 @@ const saveToolOverrides = async () => {
 
     <!-- Tools Catalog Management -->
     <div v-if="activeTab === 'tools'" class="space-y-6">
-        <PageHeader title="All Tools">
-            <template #actions>
-                <Button shortcut="⌘S" :loading="savingTools" @click="saveToolOverrides">
-                    {{ savingTools ? 'Saving...' : 'Save Tools' }}
-                </Button>
-            </template>
-        </PageHeader>
+        <template v-if="!editingTool">
+            <PageHeader title="All Tools">
+                <template #actions>
+                    <Button shortcut="⌘S" :loading="savingTools" @click="saveToolOverrides">
+                        {{ savingTools ? 'Saving...' : 'Save Tools' }}
+                    </Button>
+                </template>
+            </PageHeader>
 
-        <DataTable
-            :rows="toolsList"
-            :columns="toolColumns"
-            :filters="toolFilters"
-            :get-row-id="(row) => row.slug"
-            :page-size="50"
-            search-placeholder="Search tools by name, slug, or category..."
-            empty-title="No tools found"
-        >
-            <template #cell-name="{ row }">
-                <div>
-                    <p class="font-medium">{{ row.name }}</p>
-                    <p class="text-xs text-muted-foreground">{{ row.slug }}</p>
-                </div>
-            </template>
-            <template #cell-category="{ row }">
-                <span class="text-xs uppercase">{{ row.category }}</span>
-            </template>
-            <template #cell-tier="{ row }">
-                <Select v-model="row.tier">
-                    <SelectTrigger class="h-8 w-24 text-xs">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="free">free</SelectItem>
-                        <SelectItem value="pro">pro</SelectItem>
-                    </SelectContent>
-                </Select>
-            </template>
-            <template #cell-requires_binary="{ row }">
-                <span class="text-xs text-muted-foreground">{{ row.requires_binary || 'Pure PHP' }}</span>
-            </template>
-            <template #cell-enabled="{ row }">
-                <Switch v-model="row.enabled" />
-            </template>
-        </DataTable>
+            <DataTable
+                :rows="toolsList"
+                :columns="toolColumns"
+                :filters="toolFilters"
+                :get-row-id="(row) => row.slug"
+                search-placeholder="Search tools by name, slug, or category..."
+                empty-title="No tools found"
+            >
+                <template #cell-icon="{ row }">
+                    <img
+                        v-if="row.icon && (row.icon.startsWith('http') || row.icon.startsWith('/') || row.icon.startsWith('data:'))"
+                        :src="row.icon"
+                        :alt="row.name"
+                        class="h-10 w-10 object-contain"
+                    />
+                    <span v-else class="text-xs text-muted-foreground">{{ row.icon || '—' }}</span>
+                </template>
+                <template #cell-name="{ row }">
+                    <div>
+                        <p class="font-medium">{{ row.name }}</p>
+                        <p class="text-xs text-muted-foreground">{{ row.slug }}</p>
+                    </div>
+                </template>
+                <template #cell-category="{ row }">
+                    <span class="text-xs uppercase">{{ row.category }}</span>
+                </template>
+                <template #cell-tier="{ row }">
+                    <div class="flex items-center gap-2">
+                        <Switch
+                            :model-value="row.tier === 'pro'"
+                            @update:model-value="(v) => { row.tier = v ? 'pro' : 'free'; }"
+                        />
+                        <span class="text-xs font-medium capitalize">{{ row.tier }}</span>
+                    </div>
+                </template>
+                <template #cell-requires_binary="{ row }">
+                    <span class="text-xs text-muted-foreground">{{ row.requires_binary || 'Pure PHP' }}</span>
+                </template>
+                <template #cell-enabled="{ row }">
+                    <Switch v-model="row.enabled" />
+                </template>
+                <template #actions="{ row }">
+                    <ActionMenu
+                        variant="dots"
+                        :items="[{ label: 'Edit', icon: Pencil, onSelect: () => openEditTool(row) }]"
+                    />
+                </template>
+            </DataTable>
+        </template>
+
+        <ToolEditPage
+            v-else
+            :tool="editingTool"
+            :saving="savingTools"
+            @cancel="closeEditTool"
+            @save="saveEditedTool"
+        />
     </div>
 </template>

@@ -177,14 +177,7 @@ class AdminDashboardController extends Controller
             if (! is_array($tool)) {
                 continue;
             }
-            $toolsCatalog[] = [
-                'slug' => (string) $slug,
-                'name' => (string) ($tool['name'] ?? $slug),
-                'category' => (string) ($tool['category'] ?? 'general'),
-                'enabled' => $availability->isEnabled((string) $slug, $tool),
-                'tier' => $availability->effectiveTier((string) $slug, $tool),
-                'requires_binary' => $tool['requires_binary'] ?? null,
-            ];
+            $toolsCatalog[] = $availability->applyOverrides((string) $slug, $tool);
         }
 
         $sales = [
