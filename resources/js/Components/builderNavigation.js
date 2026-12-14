@@ -15,7 +15,7 @@ export function navigation(settings, user, isHeader) {
     const catalog = settings.navigationTools || [];
     const tools = catalog.filter((tool) => tool.enabled &&
         !(isHeader && tool.slug === 'scan-to-pdf' && appearance.show_scan_to_pdf === false));
-    const asLink = (tool) => ({ label: tool.name, href: '/tools/' + tool.slug, tool });
+    const asLink = (tool) => ({ label: tool.name, href: '/tools/' + tool.slug });
     const group = (title, items) => ({ title, links: items.map(asLink) });
     const all = Object.entries(settings.toolCategories || {}).map(([key, title]) =>
         group(title, tools.filter((tool) => tool.category === key))).filter((item) => item.links.length);
@@ -30,10 +30,7 @@ export function navigation(settings, user, isHeader) {
         if (!label || !href) return null;
         const path = href.split(/[?#]/)[0].replace(/\/$/, '');
         if (isHeader && path === '/pricing' && appearance.show_pricing === false) return null;
-        if (path.startsWith('/tools/')) {
-            const tool = tools.find((item) => '/tools/' + item.slug === path);
-            return tool ? { label, href, tool } : null;
-        }
+        if (path.startsWith('/tools/') && !tools.some((tool) => asLink(tool).href === path)) return null;
         return { label, href };
     }
 

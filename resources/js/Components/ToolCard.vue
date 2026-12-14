@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import ToolLink from './ToolLink.vue';
+import { Link } from '@inertiajs/vue3';
 import {
     AlignLeft,
     Camera,
@@ -109,9 +109,9 @@ const categoryColorClass = computed(() => {
 </script>
 
 <template>
-    <ToolLink
-        :tool="tool"
-        :href="`/tools/${tool.slug}`"
+    <component
+        :is="tool.enabled ? Link : 'div'"
+        :href="tool.enabled ? `/tools/${tool.slug}` : undefined"
         :class="[
             'group flex flex-col justify-between rounded-lg border p-5 focus:outline-none focus:ring-2 focus:ring-[#e5322d]',
             tool.enabled
@@ -149,5 +149,5 @@ const categoryColorClass = computed(() => {
                 {{ tool.description }}
             </p>
         </div>
-    </ToolLink>
+    </component>
 </template>

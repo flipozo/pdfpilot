@@ -1,7 +1,6 @@
 <script setup>
 import { onBeforeUnmount, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import ToolLink from './ToolLink.vue';
 import { ChevronDown } from '@lucide/vue';
 
 defineProps({
@@ -61,22 +60,21 @@ const anchor = (href) => !href.startsWith('/') || href === '/admin' ? 'a' : Link
                 >
                     <div v-for="group in item.groups" :key="group.title" class="min-w-36">
                         <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-muted">{{ group.title }}</p>
-                        <ToolLink
-                            :tool="child.tool"
+                        <Link
                             v-for="child in group.links"
                             :key="child.href"
                             :href="child.href"
                             class="block py-1 text-[13px] font-medium hover:text-accent"
                             @click="navigate"
-                        >{{ child.label }}</ToolLink>
+                        >{{ child.label }}</Link>
                     </div>
                 </div>
             </div>
             <component
-                :is="item.tool ? ToolLink : anchor(item.href)"
+                :is="anchor(item.href)"
                 v-else
                 :href="item.href"
-                v-bind="item.tool ? { tool: item.tool } : item.logout ? { method: 'post', as: 'button' } : {}"
+                v-bind="item.logout ? { method: 'post', as: 'button' } : {}"
                 :class="[
                     'inline-flex items-center rounded-lg text-left transition-colors',
                     compact ? 'py-0.5 pr-2' : 'min-h-11 px-2 py-2',

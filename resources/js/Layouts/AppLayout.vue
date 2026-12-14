@@ -1,7 +1,6 @@
 <script setup>
-import { computed, onMounted, provide, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import UpgradeDialog from '../Components/UpgradeDialog.vue';
 import BuilderLayoutRenderer from '../Components/BuilderLayoutRenderer.vue';
 import { builderLayouts } from '../Components/pdfPilotHeaderLayout';
 
@@ -14,20 +13,6 @@ const headerBuilderLayout = computed(() => activeLayout('header'));
 const footerBuilderLayout = computed(() => activeLayout('footer'));
 const ads = computed(() => page.props.siteSettings?.ads ?? { enabled: false, slots: [] });
 const consentDismissed = ref(true);
-const upgradeTool = ref(null);
-const upgradeOpen = ref(false);
-
-function promptUpgrade(tool) {
-    upgradeTool.value = tool;
-    upgradeOpen.value = true;
-}
-provide('promptUpgrade', promptUpgrade);
-
-watch(() => page.props.flash?.upgrade_tool, (slug) => {
-    if (!slug) return;
-    const tool = page.props.siteSettings.navigationTools.find((item) => item.slug === slug);
-    if (tool) promptUpgrade(tool);
-}, { immediate: true });
 
 const slotsFor = (placement) => (ads.value.enabled ? (ads.value.slots || []).filter((slot) => slot.placement === placement) : []);
 
@@ -78,12 +63,6 @@ const respondConsent = (choice) => {
             :layout="footerBuilderLayout"
             :appearance="appearance"
             :user="user"
-        />
-
-        <UpgradeDialog
-            v-if="upgradeTool"
-            v-model:open="upgradeOpen"
-            :title="upgradeTool.name + ' is a Pro tool'"
         />
 
         <div

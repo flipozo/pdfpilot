@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Info, Loader2, ShieldCheck } from '@lucide/vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
@@ -7,7 +7,6 @@ import FileDropzone from '@/Components/FileDropzone.vue';
 import FileList from '@/Components/FileList.vue';
 import ToolOptionsForm from '@/Components/ToolOptionsForm.vue';
 import PlanBadge from '@/Components/PlanBadge.vue';
-import UpgradeDialog from '@/Components/UpgradeDialog.vue';
 
 const props = defineProps({
     tool: { type: Object, required: true },
@@ -15,9 +14,7 @@ const props = defineProps({
 
 const page = usePage();
 const planLimits = computed(() => page.props.planLimits ?? { max_file_size_mb: 10, max_files_per_job: 3 });
-const userPlan = computed(() => page.props.plan ?? 'guest');
 const flashError = computed(() => page.props.flash?.error ?? null);
-const quotaReason = computed(() => page.props.flash?.quota_reason ?? null);
 
 const initialOptions = {};
 for (const opt of props.tool.options || []) {
@@ -27,14 +24,6 @@ for (const opt of props.tool.options || []) {
 const form = useForm({
     files: [],
     options: initialOptions,
-});
-
-const upgradeOpen = ref(false);
-
-watch(quotaReason, (reason) => {
-    if (reason === 'upgrade_required') {
-        upgradeOpen.value = true;
-    }
 });
 
 const maxFiles = computed(() => Math.min(props.tool.max_files, planLimits.value.max_files_per_job));
@@ -73,11 +62,6 @@ const moveFile = (from, to) => {
 };
 
 const submit = () => {
-    if (props.tool.tier === 'pro' && userPlan.value !== 'pro') {
-        upgradeOpen.value = true;
-        return;
-    }
-
     form.post(`/tools/${props.tool.slug}`, {
         forceFormData: true,
     });
@@ -183,7 +167,5 @@ const submit = () => {
                 </div>
             </form>
         </section>
-
-        <UpgradeDialog v-model:open="upgradeOpen" />
     </AppLayout>
 </template>

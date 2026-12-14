@@ -92,7 +92,6 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
-                'upgrade_tool' => fn () => $request->session()->get('upgrade_tool'),
                 'quota_reason' => fn () => $request->session()->get('quota_reason'),
             ],
         ];
