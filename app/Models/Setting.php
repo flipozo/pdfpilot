@@ -291,14 +291,6 @@ class Setting extends Model
                 'recipient_email' => '',
                 'success_message' => 'Thanks! Your message has been received.',
             ],
-            'announcement_bar' => [
-                'enabled' => false,
-                'text' => 'New: Pure-PHP & instant PDF processing is now live!',
-                'link_text' => 'Try Merge PDF',
-                'link_url' => '/tools/merge-pdf',
-                'bg_color' => '#2563eb',
-                'dismissible' => true,
-            ],
             'footer_settings' => [
                 'description' => 'Private, temporary PDF & image processing.',
                 'copyright' => 'PDFTools — All rights reserved.',

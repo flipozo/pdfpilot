@@ -53,7 +53,6 @@ class HandleInertiaRequests extends Middleware
             'siteSettings' => [
                 'appearance' => array_merge($defaults['appearance'], (array) Setting::getValue('appearance', [])),
                 'cookie_consent' => array_merge($defaults['cookie_consent'], (array) Setting::getValue('cookie_consent', [])),
-                'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
                 'header_settings' => array_merge([
                     'sticky' => true,
                     'show_brand_text' => true,

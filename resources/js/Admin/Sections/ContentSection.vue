@@ -939,50 +939,5 @@ const categoryColumns = [
         </FormSection>
     </div>
 
-    <!-- Content: Announcement bar -->
-    <div v-if="activeTab === 'content-announcement-bar'" class="space-y-6">
-        <PageHeader title="Announcement Bar">
-            <template #actions>
-                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
-                    {{ saving ? 'Saving...' : 'Save Settings' }}
-                </Button>
-            </template>
-        </PageHeader>
-
-        <FormSection title="Top Banner" description="Rendered above the site header when enabled.">
-            <div class="flex items-center justify-between py-2">
-                <div>
-                    <p class="text-sm font-medium">Enable Announcement Bar</p>
-                    <p class="text-xs text-muted-foreground">Show the top banner to visitors.</p>
-                </div>
-                <Switch v-model="form.announcement_bar.enabled" />
-            </div>
-            <FormField label="Banner Text">
-                <Input v-model="form.announcement_bar.text" />
-            </FormField>
-            <div class="grid sm:grid-cols-2 gap-3">
-                <FormField label="CTA Link Text">
-                    <Input v-model="form.announcement_bar.link_text" />
-                </FormField>
-                <FormField label="CTA Link URL">
-                    <Input v-model="form.announcement_bar.link_url" />
-                </FormField>
-            </div>
-            <FormField label="Background Color">
-                <div class="flex items-center gap-3">
-                    <input v-model="form.announcement_bar.bg_color" type="color" class="h-9 w-14 rounded border border-input cursor-pointer" />
-                    <Input v-model="form.announcement_bar.bg_color" class="max-w-xs" />
-                </div>
-            </FormField>
-            <div class="flex items-center justify-between py-2">
-                <div>
-                    <p class="text-sm font-medium">Dismissible</p>
-                    <p class="text-xs text-muted-foreground">Allow visitors to close the announcement bar.</p>
-                </div>
-                <Switch v-model="form.announcement_bar.dismissible" />
-            </div>
-        </FormSection>
-    </div>
-
     <ThemeBuilderSection v-if="activeTab === 'content-header-builder' || activeTab === 'content-footer-builder'" :active-tab="activeTab" :form="form" @save="emit('save')" />
 </template>

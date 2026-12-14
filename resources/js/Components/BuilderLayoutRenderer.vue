@@ -1,6 +1,7 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
+import { ChevronDown, X } from '@lucide/vue';
 
 const props = defineProps({
     kind: { type: String, required: true },
@@ -11,10 +12,13 @@ const props = defineProps({
 
 const emit = defineEmits(['toggle-menu']);
 const isHeader = computed(() => props.kind === 'header');
+const mobileOpen = ref(false);
+const announcementDismissed = ref(false);
+const openMenu = ref('');
 const rows = computed(() => [
     ...(props.layout?.devices?.desktop || []).map((row) => ({ ...row, viewport: 'desktop' })),
     ...(props.layout?.devices?.mobile || []).map((row) => ({ ...row, viewport: 'mobile' })),
-]);
+].filter((row) => !isHeader.value || row.id !== 'announcement' || (props.layout.settings?.announcementEnabled && !announcementDismissed.value)));
 const logoUrl = computed(() => props.appearance?.logo_url || '');
 const brandName = computed(() => props.appearance?.brand_name || 'PDFPilot');
 
@@ -25,6 +29,7 @@ const pathByLabel = {
     'blog': '/blog',
     'categories': '/',
     'compress pdf': '/tools/compress-pdf',
+    'convert pdf': '/tools/jpg-to-pdf',
     'contact': '/contact',
     'contact us': '/contact',
     'deals': '/pricing',
@@ -46,9 +51,63 @@ const pathByLabel = {
     'tools': '/',
 };
 
-const hrefForLabel = (label) => pathByLabel[String(label || '').trim().toLowerCase()] || '#';
+const hrefForLabel = (label) => pathByLabel[String(label || '').trim().toLowerCase()] || '/';
 const itemsFrom = (value) => String(value || '').split(',').map((item) => item.trim()).filter(Boolean);
 const rowColumns = (row) => row.columnKeys?.length ? row.columnKeys : Object.keys(row.columns || {});
+const menuLabels = computed(() => (props.layout?.devices?.desktop || [])
+    .flatMap((row) => Object.values(row.columns || {}).flat())
+    .filter((element) => ['main-menu', 'menu'].includes(element.type))
+    .flatMap((element) => itemsFrom(element.settings?.label)));
+const isAnnouncementRow = (row) => isHeader.value && row.id === 'announcement';
+const convertToLinks = [
+    { label: 'JPG to PDF', href: '/tools/jpg-to-pdf' },
+    { label: 'WORD to PDF', href: '/tools/word-to-pdf' },
+    { label: 'EXCEL to PDF', href: '/tools/excel-to-pdf' },
+    { label: 'HTML to PDF', href: '/tools/html-to-pdf' },
+    { label: 'Scan to PDF', href: '/tools/scan-to-pdf' },
+];
+const convertFromLinks = [
+    { label: 'PDF to JPG', href: '/tools/pdf-to-jpg' },
+    { label: 'PDF to WORD', href: '/tools/pdf-to-word' },
+    { label: 'PDF to EXCEL', href: '/tools/pdf-to-excel' },
+    { label: 'PDF to POWERPOINT', href: '/tools/pdf-to-powerpoint' },
+    { label: 'PDF to TEXT', href: '/tools/pdf-to-text' },
+];
+const megaCategories = [
+    { title: 'Organize PDF', links: [
+        { label: 'Merge PDF', href: '/tools/merge-pdf' },
+        { label: 'Split PDF', href: '/tools/split-pdf' },
+        { label: 'Remove pages', href: '/tools/remove-pages' },
+        { label: 'Extract pages', href: '/tools/extract-pages' },
+        { label: 'Organize PDF', href: '/tools/organize-pdf' },
+    ] },
+    { title: 'Optimize PDF', links: [
+        { label: 'Compress PDF', href: '/tools/compress-pdf' },
+        { label: 'Repair PDF', href: '/tools/repair-pdf' },
+        { label: 'OCR PDF', href: '/tools/ocr-pdf' },
+    ] },
+    { title: 'Edit & Security', links: [
+        { label: 'Rotate PDF', href: '/tools/rotate-pdf' },
+        { label: 'Add page numbers', href: '/tools/add-page-numbers' },
+        { label: 'Add watermark', href: '/tools/add-watermark' },
+        { label: 'Protect PDF', href: '/tools/protect-pdf' },
+        { label: 'Unlock PDF', href: '/tools/unlock-pdf' },
+    ] },
+    { title: 'Image Tools', links: [
+        { label: 'Compress Image', href: '/tools/compress-image' },
+        { label: 'Resize Image', href: '/tools/resize-image' },
+        { label: 'Crop Image', href: '/tools/crop-image' },
+        { label: 'Convert Image', href: '/tools/convert-image' },
+    ] },
+];
+const closeMobileMenu = () => {
+    mobileOpen.value = false;
+    emit('toggle-menu');
+};
+const toggleMobileMenu = () => {
+    mobileOpen.value = !mobileOpen.value;
+    emit('toggle-menu');
+};
 const columnClass = (columnKey) => {
     if (isHeader.value) {
         return [
@@ -121,8 +180,8 @@ const footerGridClass = (columnCount) => {
                             class="inline-flex min-h-10 items-center gap-2 font-bold tracking-tight"
                         >
                             <img
-                                v-if="element.settings.imageUrl || logoUrl"
-                                :src="element.settings.imageUrl || logoUrl"
+                                v-if="element.settings.imageUrl || logoUrl || '/assets/images/pdfpilot-logo.svg'"
+                                :src="element.settings.imageUrl || logoUrl || '/assets/images/pdfpilot-logo.svg'"
                                 :alt="brandName"
                                 :style="{ maxWidth: `${Number(element.settings.width || 160)}px` }"
                                 class="max-h-10 w-auto object-contain"
@@ -132,37 +191,72 @@ const footerGridClass = (columnCount) => {
 
                         <nav
                             v-else-if="isHeader && ['main-menu', 'menu'].includes(element.type)"
-                            class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium"
+                            class="hidden flex-wrap items-center gap-x-5 gap-y-2 text-[13px] font-semibold uppercase tracking-wide lg:flex"
                             :aria-label="element.type === 'main-menu' ? 'Main navigation' : 'Additional navigation'"
                         >
-                            <Link v-for="label in itemsFrom(element.settings.label)" :key="label" :href="hrefForLabel(label)" class="transition-colors hover:opacity-70">
-                                {{ label }}
-                            </Link>
+                            <template v-for="label in itemsFrom(element.settings.label)" :key="label">
+                                <div v-if="['convert pdf', 'all pdf tools'].includes(label.toLowerCase())" class="relative" @mouseenter="openMenu = label" @mouseleave="openMenu = ''">
+                                    <button type="button" class="inline-flex min-h-11 items-center gap-1 px-2.5 py-2 transition-colors hover:opacity-70" @click="openMenu = openMenu === label ? '' : label">
+                                        {{ label }}
+                                        <ChevronDown class="h-3.5 w-3.5" />
+                                    </button>
+                                    <div v-if="openMenu === label" class="absolute left-0 top-full z-40 pt-1 normal-case tracking-normal">
+                                        <div v-if="label.toLowerCase() === 'convert pdf'" class="grid w-[420px] grid-cols-2 gap-6 rounded-xl border border-[#e6e6ee] bg-white p-5 text-[#33333b] shadow-lg">
+                                            <div v-for="group in [{ title: 'Convert to PDF', links: convertToLinks }, { title: 'Convert from PDF', links: convertFromLinks }]" :key="group.title">
+                                                <p class="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-[#707078]">{{ group.title }}</p>
+                                                <ul class="space-y-1.5 text-sm font-medium">
+                                                    <li v-for="item in group.links" :key="item.href"><Link :href="item.href" class="block py-1 hover:text-[#e5322d]" @click="openMenu = ''">{{ item.label }}</Link></li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                        <div v-else class="grid w-[640px] grid-cols-4 gap-5 rounded-xl border border-[#e6e6ee] bg-white p-5 text-[#33333b] shadow-lg">
+                                            <div v-for="category in megaCategories" :key="category.title">
+                                                <p class="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-[#707078]">{{ category.title }}</p>
+                                                <ul class="space-y-1.5 text-[13px] font-medium">
+                                                    <li v-for="item in category.links" :key="item.href"><Link :href="item.href" class="block py-1 hover:text-[#e5322d]" @click="openMenu = ''">{{ item.label }}</Link></li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <Link v-else :href="hrefForLabel(label)" class="inline-flex min-h-11 items-center px-2.5 py-2 transition-colors hover:opacity-70">
+                                    {{ label }}
+                                </Link>
+                            </template>
                         </nav>
 
                         <button
                             v-else-if="isHeader && element.type === 'mobile-menu'"
                             type="button"
                             class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#e6e6ee] px-3 text-sm font-medium lg:hidden"
-                            @click="emit('toggle-menu')"
+                            :aria-expanded="mobileOpen"
+                            @click="toggleMobileMenu"
                         >
                             <span aria-hidden="true">☰</span>
                             <span v-if="element.settings.showLabel !== false">{{ element.settings.label || 'Menu' }}</span>
                             <span v-else class="sr-only">{{ element.settings.label || 'Open navigation' }}</span>
                         </button>
 
-                        <Link
+                        <div
                             v-else-if="isHeader && element.type === 'account'"
-                            :href="user ? '/dashboard' : (element.settings.href || '/login')"
-                            class="text-sm font-medium hover:opacity-70"
+                            class="flex items-center gap-1 text-sm"
                         >
-                            {{ user ? 'Dashboard' : (element.settings.label || 'Log in') }}
-                        </Link>
+                            <template v-if="user">
+                                <Link href="/dashboard" class="px-2 py-2 font-medium hover:opacity-70">Dashboard</Link>
+                                <a v-if="user.is_admin" href="/admin" class="px-2 py-2 font-medium hover:opacity-70">Admin</a>
+                                <Link href="/profile" class="px-2 py-2 font-medium hover:opacity-70">Profile</Link>
+                                <Link href="/logout" method="post" as="button" class="px-2 py-2 font-medium hover:opacity-70">Log out</Link>
+                            </template>
+                            <template v-else>
+                                <Link :href="element.settings.href || '/login'" class="px-2 py-2 font-semibold hover:opacity-70">{{ element.settings.label || 'Log in' }}</Link>
+                                <Link href="/register" class="pp-btn rounded-lg bg-[#e5322d] px-4 py-2 font-semibold text-white hover:bg-[#c8231e]">Sign up</Link>
+                            </template>
+                        </div>
 
                         <Link
                             v-else-if="isHeader && element.type === 'button'"
                             :href="element.settings.href || '/pricing'"
-                            class="inline-flex min-h-10 items-center rounded-lg bg-[#e5322d] px-4 py-2 text-sm font-semibold text-white hover:bg-[#c8231e]"
+                            :class="element.settings.variant === 'outline' ? 'inline-flex min-h-10 items-center rounded-lg border border-current/30 px-3 py-2 text-sm font-medium hover:bg-black/5' : 'inline-flex min-h-10 items-center rounded-lg bg-[#e5322d] px-4 py-2 text-sm font-semibold text-white hover:bg-[#c8231e]'"
                         >
                             {{ element.settings.label || 'Open' }}
                         </Link>
@@ -207,8 +301,31 @@ const footerGridClass = (columnCount) => {
                             {{ element.settings.label || element.settings.title || element.type }}
                         </span>
                     </template>
+                    <button
+                        v-if="isAnnouncementRow(row) && columnKey === 'right' && layout.settings?.announcementDismissible !== false"
+                        type="button"
+                        aria-label="Dismiss announcement"
+                        class="inline-flex min-h-9 w-9 items-center justify-center rounded-md hover:bg-black/10"
+                        @click="announcementDismissed = true"
+                    >
+                        <X class="h-4 w-4" />
+                    </button>
                 </div>
             </div>
         </section>
+        <div v-if="isHeader && mobileOpen" class="space-y-1 border-b border-[#e6e6ee] bg-white px-4 py-3 text-sm text-[#33333b] lg:hidden">
+            <Link v-for="label in menuLabels" :key="label" :href="hrefForLabel(label)" class="block rounded-lg px-3 py-2.5 font-medium hover:bg-slate-50" @click="closeMobileMenu">{{ label }}</Link>
+            <Link v-if="appearance.show_pricing !== false" href="/pricing" class="block rounded-lg px-3 py-2.5 hover:bg-slate-50" @click="closeMobileMenu">Pricing</Link>
+            <template v-if="user">
+                <Link href="/dashboard" class="block rounded-lg px-3 py-2.5 hover:bg-slate-50" @click="closeMobileMenu">Dashboard</Link>
+                <a v-if="user.is_admin" href="/admin" class="block rounded-lg px-3 py-2.5 hover:bg-slate-50" @click="closeMobileMenu">Admin</a>
+                <Link href="/profile" class="block rounded-lg px-3 py-2.5 hover:bg-slate-50" @click="closeMobileMenu">Profile</Link>
+                <Link href="/logout" method="post" as="button" class="block w-full rounded-lg px-3 py-2.5 text-left hover:bg-slate-50" @click="closeMobileMenu">Log out</Link>
+            </template>
+            <template v-else>
+                <Link href="/login" class="block rounded-lg px-3 py-2.5 hover:bg-slate-50" @click="closeMobileMenu">Log in</Link>
+                <Link href="/register" class="block rounded-lg px-3 py-2.5 font-semibold text-[#e5322d] hover:bg-red-50" @click="closeMobileMenu">Sign up</Link>
+            </template>
+        </div>
     </div>
 </template>

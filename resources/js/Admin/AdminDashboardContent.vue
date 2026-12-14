@@ -47,7 +47,6 @@ const TAB_PATHS = {
     'content-faq': '/admin/faq',
     'content-messages': '/admin/messages',
     'content-contact-form': '/admin/contact-form',
-    'content-announcement-bar': '/admin/announcement-bar',
     'content-header-builder': '/admin/header-builder',
     'content-footer-builder': '/admin/footer',
     'settings-store-setup': '/admin/settings/site-settings/site-setup',
@@ -121,7 +120,6 @@ const PATH_TO_TAB = {
     '/admin/content/faq': 'content-faq',
     '/admin/content/messages': 'content-messages',
     '/admin/content/contact-form': 'content-contact-form',
-    '/admin/content/announcement-bar': 'content-announcement-bar',
     '/admin/content/footer': 'content-footer-builder',
     '/admin/content/header-builder': 'content-header-builder',
     '/admin/ads/slots': 'ads-slots',
@@ -174,7 +172,6 @@ const handleKeydown = (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         const saveTabs = new Set([
             'content-contact-form',
-            'content-announcement-bar',
             'content-header-builder',
             'content-footer-builder',
             'ads-slots',
@@ -336,14 +333,6 @@ const form = reactive({
         recipient_email: props.settings.contact_form?.recipient_email || '',
         success_message: props.settings.contact_form?.success_message || 'Thanks! Your message has been received.',
     },
-    announcement_bar: {
-        enabled: Boolean(props.settings.announcement_bar?.enabled ?? false),
-        text: props.settings.announcement_bar?.text || '',
-        link_text: props.settings.announcement_bar?.link_text || '',
-        link_url: props.settings.announcement_bar?.link_url || '',
-        bg_color: props.settings.announcement_bar?.bg_color || '#2563eb',
-        dismissible: Boolean(props.settings.announcement_bar?.dismissible ?? true),
-    },
     header_settings: {
         sticky: Boolean(props.settings.header_settings?.sticky ?? true),
         show_brand_text: Boolean(props.settings.header_settings?.show_brand_text ?? true),
@@ -461,7 +450,7 @@ const saveSettings = async () => {
     saving.value = true;
     try {
         if (activeTab.value === 'content-header-builder') {
-            form.header_layouts = JSON.parse(window.localStorage.getItem('pdfpilot-header-layout-builder') || '[]');
+            form.header_layouts = JSON.parse(window.localStorage.getItem('pdfpilot-header-layout-builder-v2') || '[]');
         }
         if (activeTab.value === 'content-footer-builder') {
             form.footer_layouts = JSON.parse(window.localStorage.getItem('pdfpilot-footer-layout-builder') || '[]');

@@ -125,7 +125,6 @@ const adminConfig = computed(() => ({
             badge: props.content?.unreadMessagesCount > 0 ? props.content.unreadMessagesCount : undefined,
         },
         { id: 'content-contact-form', label: 'Contact form', href: '/admin/contact-form', icon: MessageSquare, section: 'Content' },
-        { id: 'content-announcement-bar', label: 'Announcement bar', href: '/admin/announcement-bar', icon: Megaphone, section: 'Content' },
         {
             id: 'theme-builder',
             label: 'Theme Builder',

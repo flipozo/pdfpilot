@@ -151,7 +151,6 @@ class AdminDashboardController extends Controller
             'seo_pages' => Setting::getValue('seo_pages', $defaults['seo_pages']),
             'seo_redirects' => Setting::getValue('seo_redirects', $defaults['seo_redirects']),
             'contact_form' => array_merge($defaults['contact_form'], (array) Setting::getValue('contact_form', [])),
-            'announcement_bar' => array_merge($defaults['announcement_bar'], (array) Setting::getValue('announcement_bar', [])),
             'header_settings' => array_merge([
                 'sticky' => true,
                 'show_brand_text' => true,
@@ -397,13 +396,6 @@ class AdminDashboardController extends Controller
             'contact_form.subtitle' => ['nullable', 'string', 'max:500'],
             'contact_form.recipient_email' => ['nullable', 'email', 'max:255'],
             'contact_form.success_message' => ['nullable', 'string', 'max:500'],
-            'announcement_bar' => ['nullable', 'array'],
-            'announcement_bar.enabled' => ['nullable', 'boolean'],
-            'announcement_bar.text' => ['nullable', 'string', 'max:255'],
-            'announcement_bar.link_text' => ['nullable', 'string', 'max:80'],
-            'announcement_bar.link_url' => ['nullable', 'string', 'max:255'],
-            'announcement_bar.bg_color' => ['nullable', 'string', 'max:20'],
-            'announcement_bar.dismissible' => ['nullable', 'boolean'],
             'header_settings' => ['nullable', 'array'],
             'header_settings.sticky' => ['boolean'],
             'header_settings.show_brand_text' => ['boolean'],
@@ -610,9 +602,6 @@ class AdminDashboardController extends Controller
         }
         if (isset($validated['contact_form'])) {
             $dbSettings['contact_form'] = $validated['contact_form'];
-        }
-        if (isset($validated['announcement_bar'])) {
-            $dbSettings['announcement_bar'] = $validated['announcement_bar'];
         }
         if (isset($validated['header_settings'])) {
             $dbSettings['header_settings'] = $validated['header_settings'];
