@@ -538,6 +538,7 @@ const sectionGroup = computed(() => {
             :admin-user="adminUser"
             :form="form"
             :saving="saving"
+            @navigate="activeTab = $event"
             @update:active-tab="activeTab = $event"
             @save="saveSettings"
         />
@@ -555,6 +556,7 @@ const sectionGroup = computed(() => {
             v-else
             :active-tab="activeTab"
             :doctor="doctor"
+            :updates="settings.updates"
             :backups="backups"
             :audit-logs="auditLogs"
         />

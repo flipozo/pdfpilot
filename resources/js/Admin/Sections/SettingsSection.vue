@@ -480,7 +480,7 @@ const sendTestEmail = async () => {
         title="Settings"
         :items="settingsNavItems"
         :model-value="activeTab"
-        @update:model-value="(id) => emit('navigate', id)"
+        @update:model-value="emit('update:activeTab', $event)"
     >
         <template #actions>
             <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
