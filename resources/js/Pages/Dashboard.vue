@@ -38,21 +38,21 @@ const dailyPercent = computed(() => {
                 <div class="flex items-center gap-3">
                     <Link
                         href="/profile"
-                        class="pp-btn px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        class="pp-btn px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
                     >
                         Account Settings
                     </Link>
                     <Link
                         v-if="plan !== 'pro'"
                         href="/pricing"
-                        class="pp-btn px-4 py-2 rounded-xl bg-[#0f62fe] text-white text-sm font-semibold hover:bg-[#0353e9]"
+                        class="pp-btn px-4 py-2 rounded-lg bg-[#0f62fe] text-white text-sm font-semibold hover:bg-[#0353e9]"
                     >
                         Upgrade to Pro
                     </Link>
                     <a
                         v-else
                         href="/billing"
-                        class="pp-btn px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold hover:bg-slate-50"
+                        class="pp-btn px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold hover:bg-slate-50"
                     >
                         Manage billing
                     </a>
@@ -89,7 +89,7 @@ const dailyPercent = computed(() => {
                 </div>
                 <div v-if="recentJobs.length === 0" class="p-8 text-center space-y-3">
                     <p class="text-sm text-slate-500">No jobs processed in the last 24 hours.</p>
-                    <Link href="/tools/merge-pdf" class="pp-btn inline-flex items-center gap-1.5 rounded-xl bg-[#0f62fe] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0353e9]">
+                    <Link href="/tools/merge-pdf" class="pp-btn inline-flex items-center gap-1.5 rounded-lg bg-[#0f62fe] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0353e9]">
                         Start with Merge PDF
                     </Link>
                 </div>

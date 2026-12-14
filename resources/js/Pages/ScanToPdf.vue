@@ -16,10 +16,7 @@ const planLimits = computed(() => page.props.planLimits ?? { max_file_size_mb: 1
 
 const form = useForm({
     files: [],
-    options: {
-        page_size: 'a4',
-        orientation: 'portrait',
-    },
+    options: Object.fromEntries(props.tool.options.map((option) => [option.key, option.default ?? ''])),
 });
 
 const maxFiles = computed(() => Math.min(props.tool.max_files, planLimits.value.max_files_per_job));
@@ -45,12 +42,12 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Scan to PDF" />
+    <Head :title="tool.name" />
 
     <AppLayout>
         <section class="max-w-xl mx-auto px-4 py-8 space-y-6">
             <div class="flex items-center gap-3">
-                <div class="p-2.5 rounded-xl bg-blue-50 text-blue-600">
+                <div class="p-2.5 rounded-lg bg-blue-50 text-blue-600">
                     <Camera class="w-6 h-6" />
                 </div>
                 <div>
@@ -60,8 +57,11 @@ const submit = () => {
             </div>
 
             <form @submit.prevent="submit" class="space-y-5">
+                <p v-if="page.props.flash?.error || Object.keys(form.errors).length" role="alert" class="text-sm text-red-700">
+                    {{ page.props.flash?.error || Object.values(form.errors)[0] }}
+                </p>
                 <FileDropzone
-                    accept="image/jpeg,image/png,image/webp"
+                    :accept="tool.accepted_mimes.join(',')"
                     :multiple="true"
                     :max-files="maxFiles"
                     :max-file-size-mb="planLimits.max_file_size_mb"
@@ -82,8 +82,8 @@ const submit = () => {
 
                 <button
                     type="submit"
-                    :disabled="form.processing || form.files.length === 0"
-                    class="w-full rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                    :disabled="form.processing || form.files.length < tool.min_files"
+                    class="w-full rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                 >
                     {{ form.processing ? 'Creating PDF...' : 'Create PDF from Scans' }}
                 </button>

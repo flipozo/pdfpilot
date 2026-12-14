@@ -102,8 +102,7 @@ const categoryColorClass = computed(() => {
     const map = {
         organize: 'bg-[#e5322d] text-white',
         optimize: 'bg-[#16a34a] text-white',
-        convert_from: 'bg-[#f59e0b] text-white',
-        convert_to: 'bg-[#2563eb] text-white',
+        convert: props.tool.slug.startsWith('pdf-to-') ? 'bg-[#f59e0b] text-white' : 'bg-[#2563eb] text-white',
         edit: 'bg-[#0891b2] text-white',
         security: 'bg-[#334155] text-white',
         image: 'bg-[#db2777] text-white',
@@ -131,7 +130,7 @@ const handleClick = (event) => {
         @click="handleClick"
         :aria-disabled="!tool.enabled"
         :class="[
-            'group flex flex-col justify-between rounded-xl border p-5 focus:outline-none focus:ring-2 focus:ring-[#e5322d]',
+            'group flex flex-col justify-between rounded-lg border p-5 focus:outline-none focus:ring-2 focus:ring-[#e5322d]',
             tool.enabled
                 ? 'pp-card border-[#e6e6ee] bg-white hover:border-[#d1d1dc] hover:shadow-md'
                 : 'border-[#e6e6ee] bg-slate-100/70 opacity-60 cursor-not-allowed',

@@ -172,8 +172,6 @@ const handleKeydown = (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         const saveTabs = new Set([
             'content-contact-form',
-            'content-header-builder',
-            'content-footer-builder',
             'ads-slots',
             'ads-settings',
             'seo-settings',
@@ -333,14 +331,6 @@ const form = reactive({
         recipient_email: props.settings.contact_form?.recipient_email || '',
         success_message: props.settings.contact_form?.success_message || 'Thanks! Your message has been received.',
     },
-    header_settings: {
-        sticky: Boolean(props.settings.header_settings?.sticky ?? true),
-        show_brand_text: Boolean(props.settings.header_settings?.show_brand_text ?? true),
-        show_auth_buttons: Boolean(props.settings.header_settings?.show_auth_buttons ?? true),
-        cta_label: props.settings.header_settings?.cta_label ?? 'Pricing',
-        cta_url: props.settings.header_settings?.cta_url ?? '/pricing',
-        links: (props.settings.header_settings?.links || []).map((l) => ({ ...l })),
-    },
     footer_settings: {
         description: props.settings.footer_settings?.description || '',
         copyright: props.settings.footer_settings?.copyright || '',
@@ -449,13 +439,6 @@ const handleLogout = async () => {
 const saveSettings = async () => {
     saving.value = true;
     try {
-        if (activeTab.value === 'content-header-builder') {
-            form.header_layouts = JSON.parse(window.localStorage.getItem('pdfpilot-header-layout-builder-v2') || '[]');
-        }
-        if (activeTab.value === 'content-footer-builder') {
-            form.footer_layouts = JSON.parse(window.localStorage.getItem('pdfpilot-footer-layout-builder') || '[]');
-        }
-
         const res = await apiRequest('/admin/settings', 'PATCH', {
             ...form,
             max_file_size_mb: Number(form.max_file_size_mb),

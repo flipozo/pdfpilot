@@ -20,7 +20,7 @@ const formatSize = (bytes) => {
         <li
             v-for="(file, index) in files"
             :key="`${file.name}-${file.size}-${index}`"
-            class="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-3"
+            class="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-4 py-3"
         >
             <div class="flex items-center gap-3 min-w-0">
                 <FileIcon class="w-4 h-4 shrink-0 text-blue-600" />

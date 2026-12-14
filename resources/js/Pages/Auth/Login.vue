@@ -66,7 +66,7 @@ const submit = async () => {
             <form @submit.prevent="submit" class="rounded-2xl border border-slate-200 bg-white p-7 space-y-5 shadow-xs">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-slate-950">Welcome back</h1>
-                    <p class="text-sm text-slate-500 mt-1">Sign in to your PDFPilot workspace.</p>
+                    <p class="text-sm text-slate-500 mt-1">Sign in to your {{ $page.props.siteSettings.appearance.brand_name }} workspace.</p>
                 </div>
 
                 <p v-if="status" class="text-sm text-emerald-600">{{ status }}</p>
@@ -93,7 +93,7 @@ const submit = async () => {
                     </Link>
                 </div>
 
-                <button type="submit" :disabled="form.processing" class="pp-btn w-full rounded-xl bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9] disabled:opacity-60">
+                <button type="submit" :disabled="form.processing" class="pp-btn w-full rounded-lg bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9] disabled:opacity-60">
                     Log in
                 </button>
 
@@ -105,28 +105,28 @@ const submit = async () => {
                         <a
                             v-if="socialProviders?.google"
                             href="/auth/google/redirect"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>Google</span>
                         </a>
                         <a
                             v-if="socialProviders?.github"
                             href="/auth/github/redirect"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>GitHub</span>
                         </a>
                         <a
                             v-if="socialProviders?.facebook"
                             href="/auth/facebook/redirect"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>Facebook</span>
                         </a>
                         <a
                             v-if="socialProviders?.apple"
                             href="/auth/apple/redirect"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>Apple</span>
                         </a>

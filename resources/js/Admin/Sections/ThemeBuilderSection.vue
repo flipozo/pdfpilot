@@ -1,171 +1,147 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { HEADER_BUILDER_CONFIG, FOOTER_BUILDER_CONFIG, LayoutBuilderView, useToast } from '@flipozo/admin-ui';
+import { apiRequest } from '../api';
 import {
-    FOOTER_BUILDER_CONFIG,
-    HEADER_BUILDER_CONFIG,
-    LayoutBuilderView,
-    Switch,
-    useToast,
-} from '@flipozo/admin-ui';
-import { createPdfPilotHeaderLayout } from '../../Components/pdfPilotHeaderLayout';
+    builderLayouts, createPdfPilotHeaderLayout, createPdfPilotFooterLayout, mainMenu, secondaryMenu,
+} from '../../Components/pdfPilotHeaderLayout';
 
 const props = defineProps({
     activeTab: { type: String, required: true },
     form: { type: Object, required: true },
 });
-const emit = defineEmits(['save']);
 
 const toast = useToast();
-const headerStorageKey = 'pdfpilot-header-layout-builder-v2';
-const announcementEnabled = ref(false);
-const announcementDismissible = ref(true);
-
-const builders = {
-    'content-header-builder': {
-        kind: 'Header',
-        settingKey: 'header_layouts',
-        config: {
-            ...HEADER_BUILDER_CONFIG,
-            title: 'Header Builder',
-            singularLabel: 'Header',
-            storageKey: headerStorageKey,
-            createDefaultLayout: createPdfPilotHeaderLayout,
-        },
-    },
-    'content-footer-builder': {
-        kind: 'Footer',
-        settingKey: 'footer_layouts',
-        config: {
-            ...FOOTER_BUILDER_CONFIG,
-            title: 'Footer Builder',
-            singularLabel: 'Footer',
-            storageKey: 'pdfpilot-footer-layout-builder',
-        },
-    },
+const container = ref(null);
+const isHeader = props.activeTab === 'content-header-builder';
+const kind = isHeader ? 'header' : 'footer';
+const settingKey = kind + '_layouts';
+const base = isHeader ? HEADER_BUILDER_CONFIG : FOOTER_BUILDER_CONFIG;
+const label = isHeader ? 'Header' : 'Footer';
+const defaults = {
+    logo: { label: props.form.appearance.brand_name, width: 112, stickyWidth: 112 },
+    'main-menu': { label: mainMenu },
+    menu: isHeader ? { label: secondaryMenu } : { heading: 'Resources', links: secondaryMenu },
+    account: { label: 'Log in', href: '/login', showRegistration: true },
+    search: { placeholder: 'Search tools' },
+    text: { content: 'Your text here' },
+    button: { label: 'Pricing', href: '/pricing' },
+    copyright: { text: '© {brand} — All rights reserved.' },
+};
+const config = {
+    ...base,
+    title: label + ' Builder',
+    singularLabel: label,
+    storageKey: 'pdfpilot-' + kind + '-layout-builder-v3',
+    settingLabels: isHeader
+        ? { ...base.settingLabels, announcementDismissible: 'Allow visitors to dismiss the announcement' }
+        : { boxed: 'Boxed layout' },
+    catalog: base.catalog
+        .filter(({ type }) => ['logo', 'main-menu', 'menu', 'mobile-menu', 'account', 'search', 'text',
+            'button', 'divider', 'space', 'copyright', 'contact-info'].includes(type))
+        .map((item) => ({
+            ...item,
+            defaultSettings: { ...item.defaultSettings, ...defaults[item.type] },
+        })),
+    createDefaultLayout: isHeader ? createPdfPilotHeaderLayout
+        : (name, isDefault) => createPdfPilotFooterLayout(props.form.footer_settings, name, isDefault),
 };
 
-const readHeaderLayouts = () => {
-    try {
-        const layouts = JSON.parse(window.localStorage.getItem(headerStorageKey) || '[]');
-        return Array.isArray(layouts) ? layouts : [];
-    } catch {
-        return [];
-    }
-};
+const ready = ref(false);
+const status = ref('');
+let previous = builderLayouts(kind, props.form);
+let current = previous;
+let snapshot = JSON.stringify(previous);
+let pending = Promise.resolve();
+try {
+    localStorage.setItem(config.storageKey, snapshot);
+    ready.value = true;
+} catch {
+    status.value = 'Enable browser storage to edit this layout.';
+}
 
-const writeAnnouncementSetting = (setting, value) => {
-    try {
-        const layouts = readHeaderLayouts();
-        const defaultLayout = layouts.find((layout) => layout.isDefault) || layouts[0];
-
-        if (!defaultLayout) {
-            return;
-        }
-
-        defaultLayout.settings = { ...defaultLayout.settings, [setting]: value };
-        window.localStorage.setItem(headerStorageKey, JSON.stringify(layouts));
-        props.form.header_layouts = layouts;
-    } catch {
-        toast.error('Builder unavailable', 'Could not update the announcement bar options.');
-    }
-};
-
-const setAnnouncementEnabled = (value) => {
-    announcementEnabled.value = value;
-    writeAnnouncementSetting('announcementEnabled', value);
-};
-
-const setAnnouncementDismissible = (value) => {
-    announcementDismissible.value = value;
-    writeAnnouncementSetting('announcementDismissible', value);
-};
-
-watch(() => props.activeTab, (activeTab) => {
-    const builder = builders[activeTab];
-    if (!builder) {
-        return;
-    }
-
-    try {
-        const layouts = props.form[builder.settingKey];
-        if (builder.kind === 'Header') {
-            const savedLayouts = Array.isArray(layouts)
-                ? layouts.filter((layout) => layout.settings?.pdfPilotHeaderVersion === 2)
-                : [];
-            const browserLayouts = readHeaderLayouts().filter((layout) => layout.settings?.pdfPilotHeaderVersion === 2);
-            const currentLayouts = savedLayouts.length > 0
-                ? savedLayouts
-                : (browserLayouts.length > 0 ? browserLayouts : [createPdfPilotHeaderLayout()]);
-
-            window.localStorage.setItem(headerStorageKey, JSON.stringify(currentLayouts));
-            props.form.header_layouts = currentLayouts;
-            const defaultLayout = currentLayouts.find((layout) => layout.isDefault) || currentLayouts[0];
-            announcementEnabled.value = Boolean(defaultLayout?.settings?.announcementEnabled);
-            announcementDismissible.value = defaultLayout?.settings?.announcementDismissible !== false;
-        } else if (Array.isArray(layouts) && layouts.length > 0) {
-            window.localStorage.setItem(builder.config.storageKey, JSON.stringify(layouts));
-        }
-    } catch {
-        toast.error('Builder unavailable', 'Could not load the saved layout data.');
-    }
-}, { immediate: true, flush: 'sync' });
-
-const persistBuilderAfterSave = (event) => {
-    const builder = builders[props.activeTab];
-    const button = event.target instanceof Element ? event.target.closest('button') : null;
-
-    if (!builder || !button?.textContent?.includes(`Save ${builder.kind}`)) {
-        return;
-    }
-
-    window.setTimeout(() => {
-        try {
-            const layouts = JSON.parse(window.localStorage.getItem(builder.config.storageKey) || '[]');
-            if (builder.kind === 'Header') {
-                const defaultLayout = layouts.find((layout) => layout.isDefault) || layouts[0];
-                if (defaultLayout) {
-                    defaultLayout.settings = {
-                        ...defaultLayout.settings,
-                        pdfPilotHeaderVersion: 2,
-                        announcementEnabled: announcementEnabled.value,
-                        announcementDismissible: announcementDismissible.value,
-                    };
-                    window.localStorage.setItem(headerStorageKey, JSON.stringify(layouts));
-                }
+// Flipozo stores a copy of both visibility switches in each device canvas.
+function synchronizeVisibility(layouts) {
+    for (const layout of layouts) {
+        const before = previous.find((item) => item.id === layout.id);
+        const last = current.find((item) => item.id === layout.id);
+        for (const desktop of layout.devices.desktop) {
+            const mobile = layout.devices.mobile.find((row) => row.id === desktop.id);
+            if (!mobile) continue;
+            for (const [device, key] of [['desktop', 'visibleDesktop'], ['mobile', 'visibleMobile']]) {
+                const changed = ['desktop', 'mobile'].find((view) => {
+                    const old = before?.devices[view].find((row) => row.id === desktop.id);
+                    return old && old[key] !== layout.devices[view].find((row) => row.id === desktop.id)[key];
+                });
+                const value = changed ? (changed === 'desktop' ? desktop : mobile)[key]
+                    : last?.devices[device].find((row) => row.id === desktop.id)?.[key] ?? (device === 'desktop' ? desktop : mobile)[key];
+                desktop[key] = mobile[key] = value !== false;
             }
-            props.form[builder.settingKey] = layouts;
-            emit('save');
-        } catch (error) {
-            toast.error(`Failed to save ${builder.kind.toLowerCase()} layouts`, error.message || 'Could not save the layout data.');
         }
+    }
+}
+
+function persist() {
+    try {
+        const raw = localStorage.getItem(config.storageKey);
+        if (!raw) throw new Error('Could not read the layout from browser storage.');
+        const layouts = builderLayouts(kind, { [settingKey]: JSON.parse(raw) });
+        synchronizeVisibility(layouts);
+        previous = JSON.parse(raw);
+        current = layouts;
+        snapshot = JSON.stringify(layouts);
+        localStorage.setItem(config.storageKey, snapshot);
+        status.value = 'Saving…';
+        pending = pending.then(async () => {
+            const result = await apiRequest('/admin/theme-builder/' + kind, 'PATCH', { layouts });
+            if (!result.ok) throw new Error('Could not confirm the save. Please sign in again.');
+            props.form[settingKey] = layouts;
+            if (current === layouts) status.value = label + ' saved to site.';
+        }).catch((error) => {
+            status.value = 'Changes have not been saved to the site.';
+            toast.error('Could not save ' + kind, error.message);
+        });
+    } catch (error) {
+        status.value = 'Changes have not been saved to the site.';
+        toast.error('Could not save ' + kind, error.message);
+    }
+}
+
+// LayoutBuilderView writes synchronously on Save and on list actions, including imports in a dialog.
+function captureAction(event) {
+    const button = event.target.closest?.('button');
+    if (!button || !ready.value) return;
+    const save = container.value?.contains(button) && button.textContent.includes('Save ' + label);
+    const before = localStorage.getItem(config.storageKey);
+    window.setTimeout(() => {
+        if (save || localStorage.getItem(config.storageKey) !== before) persist();
     }, 0);
-};
+}
+
+function saveShortcut(event) {
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+    event.preventDefault();
+    const save = Array.from(container.value.querySelectorAll('button'))
+        .find((button) => button.textContent.includes('Save ' + label));
+    save?.click();
+}
+
+onMounted(() => {
+    document.addEventListener('click', captureAction, true);
+    window.addEventListener('keydown', saveShortcut);
+});
+onBeforeUnmount(() => {
+    document.removeEventListener('click', captureAction, true);
+    window.removeEventListener('keydown', saveShortcut);
+});
 </script>
 
 <template>
-    <div @click.capture="persistBuilderAfterSave">
-        <div v-if="activeTab === 'content-header-builder'" class="mb-4 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border border-border bg-card px-4 py-3">
-            <div class="flex items-center gap-3">
-                <div>
-                    <p class="text-sm font-medium">Show Announcement Bar</p>
-                    <p class="text-xs text-muted-foreground">Edit its message, link, and colors in the top header row.</p>
-                </div>
-                <Switch
-                    :model-value="announcementEnabled"
-                    @update:model-value="setAnnouncementEnabled"
-                />
-            </div>
-            <div class="flex items-center gap-3">
-                <div>
-                    <p class="text-sm font-medium">Allow dismissal</p>
-                    <p class="text-xs text-muted-foreground">Visitors can close the announcement bar.</p>
-                </div>
-                <Switch
-                    :model-value="announcementDismissible"
-                    @update:model-value="setAnnouncementDismissible"
-                />
-            </div>
+    <div ref="container" class="space-y-3">
+        <LayoutBuilderView v-if="ready" :config="config" />
+        <div class="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+            <p>Use each row’s settings to show or hide it on desktop and mobile. Separate menu items with commas. Use Label|/path for custom links.</p>
+            <p role="status">{{ status }}</p>
         </div>
-        <LayoutBuilderView :key="activeTab" :config="builders[activeTab].config" />
     </div>
 </template>

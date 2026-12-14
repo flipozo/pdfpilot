@@ -95,9 +95,12 @@ class StoreToolJobRequest extends FormRequest
         $slug = (string) $this->route('slug');
         $tool = config("pdftools.tools.{$slug}");
 
-        if (! is_array($tool) || ! app(ToolAvailability::class)->isEnabled($slug, $tool)) {
+        $availability = app(ToolAvailability::class);
+        if (! is_array($tool) || ! $availability->isEnabled($slug, $tool)) {
             abort(404);
         }
+
+        $tool['tier'] = $availability->effectiveTier($slug, $tool);
 
         return $tool;
     }

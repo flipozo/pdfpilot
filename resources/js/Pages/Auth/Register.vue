@@ -51,7 +51,7 @@ const form = useForm({
                     <input id="password_confirmation" v-model="form.password_confirmation" type="password" required class="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2 text-sm" />
                 </div>
 
-                <button type="submit" :disabled="form.processing" class="pp-btn w-full rounded-xl bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9] disabled:opacity-60">
+                <button type="submit" :disabled="form.processing" class="pp-btn w-full rounded-lg bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9] disabled:opacity-60">
                     Register
                 </button>
 
@@ -63,28 +63,28 @@ const form = useForm({
                         <a
                             v-if="socialProviders?.google"
                             href="/auth/google/redirect"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>Google</span>
                         </a>
                         <a
                             v-if="socialProviders?.github"
                             href="/auth/github/redirect"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>GitHub</span>
                         </a>
                         <a
                             v-if="socialProviders?.facebook"
                             href="/auth/facebook/redirect"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>Facebook</span>
                         </a>
                         <a
                             v-if="socialProviders?.apple"
                             href="/auth/apple/redirect"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50 transition-colors"
                         >
                             <span>Apple</span>
                         </a>

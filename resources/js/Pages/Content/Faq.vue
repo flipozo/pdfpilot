@@ -14,7 +14,7 @@ defineProps({
         <section class="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-8">
             <div class="space-y-2">
                 <h1 class="text-3xl font-bold tracking-tight">Frequently Asked Questions</h1>
-                <p class="text-neutral-600">Answers to common questions about PDFTools.</p>
+                <p class="text-neutral-600">Answers to common questions about {{ $page.props.siteSettings.appearance.brand_name }}.</p>
             </div>
 
             <div class="space-y-4">

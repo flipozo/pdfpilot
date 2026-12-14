@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Faq;
 use App\Services\ToolAvailability;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -10,16 +11,11 @@ class HomeController extends Controller
 {
     public function index(ToolAvailability $availability): Response
     {
-        /** @var array<string, array<string, mixed>> $rawTools */
-        $rawTools = config('pdftools.tools', []);
-        $tools = [];
-
-        foreach ($rawTools as $slug => $tool) {
-            $tools[] = $availability->applyOverrides($slug, $tool);
-        }
-
         return Inertia::render('Home', [
-            'tools' => $tools,
+            'tools' => $availability->catalog(),
+            'faqs' => Faq::query()->where('is_published', true)
+                ->orderBy('sort_order')->orderBy('id')->limit(3)
+                ->get(['id', 'question', 'answer']),
             'categories' => config('pdftools.categories', []),
         ]);
     }

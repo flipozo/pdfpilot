@@ -85,9 +85,12 @@ class Setting extends Model
     public static function defaults(): array
     {
         return [
+            'languages' => [
+                ['code' => 'en', 'name' => 'English', 'enabled' => true, 'is_default' => true],
+            ],
             'site_description' => 'Private, temporary PDF & image processing.',
             'appearance' => [
-                'brand_name' => 'PDFTools',
+                'brand_name' => 'PDFPilot',
                 'logo_url' => '',
                 'favicon_url' => '',
                 'primary_color' => '#2563eb',
@@ -293,7 +296,7 @@ class Setting extends Model
             ],
             'footer_settings' => [
                 'description' => 'Private, temporary PDF & image processing.',
-                'copyright' => 'PDFTools — All rights reserved.',
+                'copyright' => '© {brand} — All rights reserved.',
                 'links' => [
                     ['label' => 'Blog', 'url' => '/blog'],
                     ['label' => 'FAQ', 'url' => '/faq'],

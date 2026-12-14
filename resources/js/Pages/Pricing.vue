@@ -42,7 +42,7 @@ const comparisonRows = computed(() => [
                 <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950">Simple, transparent pricing</h1>
                 <p class="text-slate-600">Start free without an account, or upgrade to Pro for all 41 tools and 100 MB uploads.</p>
 
-                <div class="inline-flex items-center gap-3 pt-2 bg-white border border-slate-200 rounded-xl px-4 py-2">
+                <div class="inline-flex items-center gap-3 pt-2 bg-white border border-slate-200 rounded-lg px-4 py-2">
                     <span :class="!yearly ? 'font-semibold text-slate-900' : 'text-slate-500'" class="text-sm">Monthly</span>
                     <SwitchRoot
                         v-model:model-value="yearly"
@@ -89,7 +89,7 @@ const comparisonRows = computed(() => [
                     <Link
                         v-if="!user"
                         href="/register"
-                        class="pp-btn block text-center rounded-xl border border-slate-300 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                        class="pp-btn block text-center rounded-lg border border-slate-300 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
                     >
                         Create Free Account
                     </Link>
@@ -118,7 +118,7 @@ const comparisonRows = computed(() => [
                     <button
                         type="button"
                         @click="upgrade"
-                        class="pp-btn w-full rounded-xl bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9]"
+                        class="pp-btn w-full rounded-lg bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9]"
                     >
                         {{ user?.plan === 'pro' ? 'Current Plan' : 'Upgrade to Pro' }}
                     </button>

@@ -32,7 +32,7 @@ const emit = defineEmits(['update:open']);
             >
                 <div class="flex items-start justify-between gap-4">
                     <div class="flex items-center gap-3">
-                        <div class="p-2.5 rounded-xl bg-amber-100 text-amber-600">
+                        <div class="p-2.5 rounded-lg bg-amber-100 text-amber-600">
                             <Crown class="w-5 h-5" />
                         </div>
                         <DialogTitle class="text-lg font-semibold text-neutral-900">

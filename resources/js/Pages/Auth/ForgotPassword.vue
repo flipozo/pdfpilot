@@ -25,7 +25,7 @@ const form = useForm({ email: '' });
                     <input id="email" v-model="form.email" type="email" required class="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2 text-sm" />
                     <p v-if="form.errors.email" class="text-xs text-red-600 mt-1">{{ form.errors.email }}</p>
                 </div>
-                <button type="submit" :disabled="form.processing" class="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
+                <button type="submit" :disabled="form.processing" class="w-full rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
                     Email Password Reset Link
                 </button>
             </form>

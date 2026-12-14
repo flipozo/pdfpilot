@@ -36,7 +36,7 @@ const form = useForm({
                     <label for="password_confirmation" class="block text-sm font-medium mb-1">Confirm Password</label>
                     <input id="password_confirmation" v-model="form.password_confirmation" type="password" required class="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2 text-sm" />
                 </div>
-                <button type="submit" :disabled="form.processing" class="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
+                <button type="submit" :disabled="form.processing" class="w-full rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
                     Reset Password
                 </button>
             </form>

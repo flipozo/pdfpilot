@@ -151,14 +151,6 @@ class AdminDashboardController extends Controller
             'seo_pages' => Setting::getValue('seo_pages', $defaults['seo_pages']),
             'seo_redirects' => Setting::getValue('seo_redirects', $defaults['seo_redirects']),
             'contact_form' => array_merge($defaults['contact_form'], (array) Setting::getValue('contact_form', [])),
-            'header_settings' => array_merge([
-                'sticky' => true,
-                'show_brand_text' => true,
-                'show_auth_buttons' => true,
-                'cta_label' => 'Pricing',
-                'cta_url' => '/pricing',
-                'links' => [],
-            ], (array) Setting::getValue('header_settings', [])),
             'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
             'header_layouts' => (array) Setting::getValue('header_layouts', []),
             'footer_layouts' => (array) Setting::getValue('footer_layouts', []),
@@ -174,13 +166,7 @@ class AdminDashboardController extends Controller
             'binaries' => $binaries,
         ];
 
-        $toolsCatalog = [];
-        foreach (config('pdftools.tools', []) as $slug => $tool) {
-            if (! is_array($tool)) {
-                continue;
-            }
-            $toolsCatalog[] = $availability->applyOverrides((string) $slug, $tool);
-        }
+        $toolsCatalog = $availability->catalog();
 
         $sales = [
             'plans' => Plan::query()->latest()->get(),
@@ -239,6 +225,40 @@ class AdminDashboardController extends Controller
                 'role' => 'Admin',
             ],
         ]);
+    }
+
+    public function updateLayouts(Request $request, string $kind): JsonResponse
+    {
+        $validated = $request->validate([
+            'layouts' => ['required', 'array', 'list', 'max:25'],
+            'layouts.*' => ['array:id,name,isDefault,updatedAt,settings,devices'],
+            'layouts.*.id' => ['required', 'string', 'distinct', 'max:100'],
+            'layouts.*.name' => ['required', 'string', 'max:120'],
+            'layouts.*.isDefault' => ['required', 'boolean'],
+            'layouts.*.settings' => ['present', 'array'],
+            'layouts.*.devices' => ['required', 'array:desktop,mobile', 'required_array_keys:desktop,mobile'],
+            'layouts.*.devices.*' => ['array', 'list', 'max:20'],
+            'layouts.*.devices.*.*' => ['array:id,name,visibleDesktop,visibleMobile,height,background,textColor,borderTop,borderBottom,columnKeys,columns'],
+            'layouts.*.devices.*.*.id' => ['required', 'string'],
+            'layouts.*.devices.*.*.visibleDesktop' => ['required', 'boolean'],
+            'layouts.*.devices.*.*.visibleMobile' => ['required', 'boolean'],
+            'layouts.*.devices.*.*.columns' => ['required', 'array'],
+            'layouts.*.devices.*.*.columns.*' => ['present', 'array', 'list'],
+            'layouts.*.devices.*.*.columns.*.*.id' => ['required', 'string'],
+            'layouts.*.devices.*.*.columns.*.*.type' => ['required', 'string'],
+            'layouts.*.devices.*.*.columns.*.*.settings' => ['present', 'array'],
+        ]);
+
+        $layouts = $validated['layouts'];
+        if (count(array_filter($layouts, fn (array $layout): bool => (bool) $layout['isDefault'])) !== 1) {
+            return response()->json(['message' => 'Choose one default layout.'], 422);
+        }
+
+        $key = $kind.'_layouts';
+        Setting::setMany([$key => $layouts]);
+        $this->logAdminActivity($request, 'settings.updated', 'settings', ['db_keys' => [$key]]);
+
+        return response()->json(['ok' => true]);
     }
 
     public function updateSettings(Request $request, InstallerService $installer): JsonResponse
@@ -396,23 +416,6 @@ class AdminDashboardController extends Controller
             'contact_form.subtitle' => ['nullable', 'string', 'max:500'],
             'contact_form.recipient_email' => ['nullable', 'email', 'max:255'],
             'contact_form.success_message' => ['nullable', 'string', 'max:500'],
-            'header_settings' => ['nullable', 'array'],
-            'header_settings.sticky' => ['boolean'],
-            'header_settings.show_brand_text' => ['boolean'],
-            'header_settings.show_auth_buttons' => ['boolean'],
-            'header_settings.cta_label' => ['nullable', 'string', 'max:60'],
-            'header_settings.cta_url' => ['nullable', 'string', 'max:255'],
-            'header_settings.links' => ['nullable', 'array'],
-            'header_settings.links.*.label' => ['required_with:header_settings.links', 'string', 'max:80'],
-            'header_settings.links.*.url' => ['required_with:header_settings.links', 'string', 'max:255'],
-            'footer_settings' => ['nullable', 'array'],
-            'footer_settings.description' => ['nullable', 'string', 'max:255'],
-            'footer_settings.copyright' => ['nullable', 'string', 'max:255'],
-            'footer_settings.links' => ['nullable', 'array'],
-            'footer_settings.links.*.label' => ['required_with:footer_settings.links', 'string', 'max:80'],
-            'footer_settings.links.*.url' => ['required_with:footer_settings.links', 'string', 'max:255'],
-            'header_layouts' => ['nullable', 'array', 'max:25'],
-            'footer_layouts' => ['nullable', 'array', 'max:25'],
             'payment_settings' => ['nullable', 'array'],
             'payment_settings.currency' => ['nullable', 'string', 'size:3', new ValidCurrency],
             'payment_settings.number_format' => ['nullable', 'string', 'in:comma_dot,dot_comma'],
@@ -602,18 +605,6 @@ class AdminDashboardController extends Controller
         }
         if (isset($validated['contact_form'])) {
             $dbSettings['contact_form'] = $validated['contact_form'];
-        }
-        if (isset($validated['header_settings'])) {
-            $dbSettings['header_settings'] = $validated['header_settings'];
-        }
-        if (isset($validated['footer_settings'])) {
-            $dbSettings['footer_settings'] = $validated['footer_settings'];
-        }
-        if (isset($validated['header_layouts'])) {
-            $dbSettings['header_layouts'] = array_values($validated['header_layouts']);
-        }
-        if (isset($validated['footer_layouts'])) {
-            $dbSettings['footer_layouts'] = array_values($validated['footer_layouts']);
         }
         if (isset($validated['payment_settings'])) {
             $paymentSettings = $validated['payment_settings'];

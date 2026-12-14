@@ -13,7 +13,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
             <p class="text-sm text-neutral-600">
                 We encountered an unexpected error. Please try again shortly.
             </p>
-            <Link href="/" class="inline-block px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">
+            <Link href="/" class="inline-block px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">
                 Back to All Tools
             </Link>
         </section>

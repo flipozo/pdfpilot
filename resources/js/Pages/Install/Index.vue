@@ -191,7 +191,7 @@ const runInstall = async () => {
                         type="button"
                         :disabled="!requirements.all_passed"
                         @click="step = 2"
-                        class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                        class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                     >
                         Continue
                     </button>
@@ -274,7 +274,7 @@ const runInstall = async () => {
                             type="button"
                             :disabled="testingDb"
                             @click="testDatabase"
-                            class="rounded-xl border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-50 disabled:opacity-60 inline-flex items-center gap-1.5"
+                            class="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-50 disabled:opacity-60 inline-flex items-center gap-1.5"
                         >
                             <Loader2 v-if="testingDb" class="w-4 h-4 animate-spin" />
                             <span>Test Connection</span>
@@ -282,7 +282,7 @@ const runInstall = async () => {
                         <button
                             type="button"
                             @click="step = 3"
-                            class="rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                            class="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700"
                         >
                             Continue
                         </button>
@@ -324,7 +324,7 @@ const runInstall = async () => {
                         type="button"
                         :disabled="installing || !form.admin_email || form.admin_password.length < 8"
                         @click="runInstall"
-                        class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-2"
+                        class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-2"
                     >
                         <Loader2 v-if="installing" class="w-4 h-4 animate-spin" />
                         <span>{{ installing ? 'Installing...' : 'Install PDFTools' }}</span>
@@ -340,10 +340,10 @@ const runInstall = async () => {
                     Your environment, database migrations, and admin account are ready. The installer is now locked.
                 </p>
                 <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-                    <a href="/" class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
+                    <a href="/" class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
                         Open App
                     </a>
-                    <a href="/login" class="rounded-xl border border-neutral-300 px-5 py-2.5 text-sm font-medium hover:bg-neutral-50">
+                    <a href="/login" class="rounded-lg border border-neutral-300 px-5 py-2.5 text-sm font-medium hover:bg-neutral-50">
                         Log in
                     </a>
                 </div>

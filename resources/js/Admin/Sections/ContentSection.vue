@@ -939,5 +939,5 @@ const categoryColumns = [
         </FormSection>
     </div>
 
-    <ThemeBuilderSection v-if="activeTab === 'content-header-builder' || activeTab === 'content-footer-builder'" :active-tab="activeTab" :form="form" @save="emit('save')" />
+    <ThemeBuilderSection v-if="activeTab === 'content-header-builder' || activeTab === 'content-footer-builder'" :key="activeTab" :active-tab="activeTab" :form="form" />
 </template>

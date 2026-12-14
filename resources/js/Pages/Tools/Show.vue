@@ -112,7 +112,7 @@ const submit = () => {
 
             <div
                 v-if="tool.notice"
-                class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
+                class="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
             >
                 <Info class="w-4 h-4 mt-0.5 shrink-0" />
                 <span>{{ tool.notice }}</span>
@@ -121,7 +121,7 @@ const submit = () => {
             <div
                 v-if="flashError"
                 aria-live="polite"
-                class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
             >
                 {{ flashError }}
             </div>
@@ -148,7 +148,7 @@ const submit = () => {
                         @move="moveFile"
                     />
 
-                    <div v-if="form.progress" class="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5">
+                    <div v-if="form.progress" class="rounded-lg border border-slate-200 bg-white p-3 space-y-1.5">
                         <div class="flex justify-between text-xs font-medium text-slate-600 pp-tabular">
                             <span>Uploading...</span>
                             <span>{{ form.progress.percentage }}%</span>

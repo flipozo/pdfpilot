@@ -62,7 +62,7 @@ const submit = () => {
                     <p v-if="form.errors.message" class="text-xs text-red-600 mt-1">{{ form.errors.message }}</p>
                 </div>
 
-                <button type="submit" :disabled="form.processing" class="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+                <button type="submit" :disabled="form.processing" class="w-full rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
                     {{ form.processing ? 'Sending...' : 'Send Message' }}
                 </button>
             </form>

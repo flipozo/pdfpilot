@@ -201,7 +201,7 @@ const footerGridClass = (columnCount) => {
                                         <ChevronDown class="h-3.5 w-3.5" />
                                     </button>
                                     <div v-if="openMenu === label" class="absolute left-0 top-full z-40 pt-1 normal-case tracking-normal">
-                                        <div v-if="label.toLowerCase() === 'convert pdf'" class="grid w-[420px] grid-cols-2 gap-6 rounded-xl border border-[#e6e6ee] bg-white p-5 text-[#33333b] shadow-lg">
+                                        <div v-if="label.toLowerCase() === 'convert pdf'" class="grid w-[420px] grid-cols-2 gap-6 rounded-lg border border-[#e6e6ee] bg-white p-5 text-[#33333b] shadow-lg">
                                             <div v-for="group in [{ title: 'Convert to PDF', links: convertToLinks }, { title: 'Convert from PDF', links: convertFromLinks }]" :key="group.title">
                                                 <p class="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-[#707078]">{{ group.title }}</p>
                                                 <ul class="space-y-1.5 text-sm font-medium">
@@ -209,7 +209,7 @@ const footerGridClass = (columnCount) => {
                                                 </ul>
                                             </div>
                                         </div>
-                                        <div v-else class="grid w-[640px] grid-cols-4 gap-5 rounded-xl border border-[#e6e6ee] bg-white p-5 text-[#33333b] shadow-lg">
+                                        <div v-else class="grid w-[640px] grid-cols-4 gap-5 rounded-lg border border-[#e6e6ee] bg-white p-5 text-[#33333b] shadow-lg">
                                             <div v-for="category in megaCategories" :key="category.title">
                                                 <p class="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-[#707078]">{{ category.title }}</p>
                                                 <ul class="space-y-1.5 text-[13px] font-medium">

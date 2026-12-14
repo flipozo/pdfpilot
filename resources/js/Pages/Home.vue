@@ -209,7 +209,7 @@ const faqs = [
         <!-- Premium Banner + FAQ -->
         <section class="bg-[#f5f5fa] pb-16">
             <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-                <div class="rounded-xl bg-[#33333b] text-white p-8 sm:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+                <div class="rounded-lg bg-[#33333b] text-white p-8 sm:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
                     <div class="space-y-3 max-w-xl">
                         <span class="inline-block rounded-full bg-[#e5322d] px-3 py-1 text-xs font-bold uppercase tracking-wider">
                             PDFPilot Pro

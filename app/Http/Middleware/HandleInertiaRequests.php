@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Setting;
 use App\Services\PlanResolver;
+use App\Services\ToolAvailability;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -53,14 +54,12 @@ class HandleInertiaRequests extends Middleware
             'siteSettings' => [
                 'appearance' => array_merge($defaults['appearance'], (array) Setting::getValue('appearance', [])),
                 'cookie_consent' => array_merge($defaults['cookie_consent'], (array) Setting::getValue('cookie_consent', [])),
-                'header_settings' => array_merge([
-                    'sticky' => true,
-                    'show_brand_text' => true,
-                    'show_auth_buttons' => true,
-                    'cta_label' => 'Pricing',
-                    'cta_url' => '/pricing',
-                    'links' => [],
-                ], (array) Setting::getValue('header_settings', [])),
+                'navigationTools' => fn (): array => array_map(
+                    fn (array $tool): array => array_intersect_key($tool, array_flip(['slug', 'name', 'category', 'tier', 'enabled'])),
+                    app(ToolAvailability::class)->catalog(),
+                ),
+                'toolCategories' => config('pdftools.categories', []),
+                'plans' => config('pdftools.plans', []),
                 'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
                 'header_layouts' => (array) Setting::getValue('header_layouts', []),
                 'footer_layouts' => (array) Setting::getValue('footer_layouts', []),

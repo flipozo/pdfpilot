@@ -61,7 +61,7 @@ const onChange = (event) => {
             <UploadCloud class="w-6 h-6" />
         </div>
         <div class="mt-4">
-            <span class="pp-btn inline-flex items-center justify-center rounded-xl bg-[#e5322d] px-7 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#c8231e]">
+            <span class="pp-btn inline-flex items-center justify-center rounded-lg bg-[#e5322d] px-7 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-[#c8231e]">
                 Select files
             </span>
         </div>

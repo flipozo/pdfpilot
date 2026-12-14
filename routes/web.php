@@ -67,6 +67,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::patch('/theme-builder/{kind}', [AdminDashboardController::class, 'updateLayouts'])
+            ->whereIn('kind', ['header', 'footer'])->name('theme-builder.update');
         Route::patch('/settings', [AdminDashboardController::class, 'updateSettings'])->name('settings.update');
         Route::post('/settings/test-email', [AdminDashboardController::class, 'sendTestEmail'])->name('settings.test-email');
         Route::post('/cleanup', [AdminDashboardController::class, 'runCleanup'])->name('cleanup');
