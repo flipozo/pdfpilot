@@ -6,7 +6,6 @@ use App\Services\QuotaService;
 use App\Services\ToolAvailability;
 use Closure;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureToolAccess
@@ -30,19 +29,13 @@ class EnsureToolAccess
         $tool = array_replace($tool, $this->availability->applyOverrides($slug, $tool));
         abort_unless($tool['enabled'], 404);
 
+        $request->attributes->set('tool_config', $tool);
+        if ($request->isMethodSafe()) {
+            return $next($request);
+        }
+
         $access = $this->quota->checkTier($tool['tier'], $request->user());
         if (! $access['allowed']) {
-            if ($request->isMethodSafe()) {
-                return Inertia::render('Tools/Locked', [
-                    'tool' => [
-                        'slug' => $slug,
-                        'name' => $tool['name'],
-                        'description' => $tool['description'],
-                        'tier' => $tool['tier'],
-                    ],
-                ])->toResponse($request);
-            }
-
             if ($request->wantsJson() && ! $request->header('X-Inertia')) {
                 return response()->json([
                     'message' => $access['message'],
@@ -50,10 +43,9 @@ class EnsureToolAccess
                 ], $access['status']);
             }
 
-            return redirect()->route('tools.show', ['slug' => $slug], 303);
+            return redirect()->route('tools.show', ['slug' => $slug], 303)
+                ->with('quota_reason', $access['reason']);
         }
-
-        $request->attributes->set('tool_config', $tool);
 
         return $next($request);
     }

@@ -1,8 +1,10 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Info, Loader2, ShieldCheck } from '@lucide/vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import UpgradeDialog from '@/Components/UpgradeDialog.vue';
+import { useToolForm } from '@/composables/useToolForm';
 import FileDropzone from '@/Components/FileDropzone.vue';
 import FileList from '@/Components/FileList.vue';
 import ToolOptionsForm from '@/Components/ToolOptionsForm.vue';
@@ -13,20 +15,11 @@ const props = defineProps({
 });
 
 const page = usePage();
-const planLimits = computed(() => page.props.planLimits ?? { max_file_size_mb: 10, max_files_per_job: 3 });
+const {
+    form, locked, upgradeOpen, planLimits, maxFiles, onFilesSelected, removeFile, moveFile, submit,
+} = useToolForm(props);
 const flashError = computed(() => page.props.flash?.error ?? null);
 
-const initialOptions = {};
-for (const opt of props.tool.options || []) {
-    initialOptions[opt.key] = opt.default ?? '';
-}
-
-const form = useForm({
-    files: [],
-    options: initialOptions,
-});
-
-const maxFiles = computed(() => Math.min(props.tool.max_files, planLimits.value.max_files_per_job));
 const acceptString = computed(() => (props.tool.accepted_mimes || []).join(','));
 
 const canSubmit = computed(() => {
@@ -44,28 +37,6 @@ const canSubmit = computed(() => {
 
     return true;
 });
-
-const onFilesSelected = (incoming) => {
-    const combined = [...form.files, ...incoming].slice(0, maxFiles.value);
-    form.files = combined;
-};
-
-const removeFile = (index) => {
-    form.files = form.files.filter((_, i) => i !== index);
-};
-
-const moveFile = (from, to) => {
-    const copy = [...form.files];
-    const [item] = copy.splice(from, 1);
-    copy.splice(to, 0, item);
-    form.files = copy;
-};
-
-const submit = () => {
-    form.post(`/tools/${props.tool.slug}`, {
-        forceFormData: true,
-    });
-};
 </script>
 
 <template>
@@ -118,6 +89,8 @@ const submit = () => {
                         :multiple="maxFiles > 1"
                         :max-files="maxFiles"
                         :max-file-size-mb="planLimits.max_file_size_mb"
+                        :locked="locked"
+                        @upgrade-required="upgradeOpen = true"
                         @files-selected="onFilesSelected"
                     />
 
@@ -167,5 +140,6 @@ const submit = () => {
                 </div>
             </form>
         </section>
+        <UpgradeDialog v-model:open="upgradeOpen" :title="tool.name + ' is a Pro tool'" />
     </AppLayout>
 </template>

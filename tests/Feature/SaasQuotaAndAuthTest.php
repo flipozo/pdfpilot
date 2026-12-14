@@ -40,7 +40,7 @@ class SaasQuotaAndAuthTest extends TestCase
             ->assertJson(['reason' => 'daily_limit']);
     }
 
-    public function test_guests_and_free_users_can_view_locked_pro_tools_but_cannot_submit_jobs(): void
+    public function test_guests_and_free_users_can_view_pro_tool_options_but_cannot_submit_jobs(): void
     {
         Queue::fake();
         config(['pdftools.shared_hosting' => false]);
@@ -51,13 +51,18 @@ class SaasQuotaAndAuthTest extends TestCase
             }
 
             $this->get('/tools/ocr-pdf')->assertOk()->assertInertia(fn (Assert $page) => $page
-                ->component('Tools/Locked')->url('/tools/ocr-pdf')
+                ->component('Tools/Show')->url('/tools/ocr-pdf')
                 ->where('tool.slug', 'ocr-pdf')->where('tool.name', 'OCR PDF')
-                ->where('tool.tier', 'pro')->missing('tool.options')->missing('tool.accepted_mimes'));
+                ->where('tool.tier', 'pro')->where('tool.options.0.key', 'language')
+                ->where('tool.accepted_mimes.0', 'application/pdf')
+                ->where('planLimits.tiers', ['free'])->where('flash.quota_reason', null));
             $this->postJson('/tools/ocr-pdf')->assertForbidden()->assertJson(['reason' => 'upgrade_required']);
             $this->post('/tools/ocr-pdf', [
                 'files' => [UploadedFile::fake()->createWithContent('doc.pdf', '%PDF-1.4 test')],
-            ], ['X-Inertia' => 'true'])->assertStatus(303)->assertRedirect('/tools/ocr-pdf');
+            ], ['X-Inertia' => 'true'])->assertStatus(303)->assertRedirect('/tools/ocr-pdf')
+                ->assertSessionHas('quota_reason', 'upgrade_required');
+            $this->get('/tools/ocr-pdf')->assertInertia(fn (Assert $page) => $page
+                ->component('Tools/Show')->where('flash.quota_reason', 'upgrade_required'));
         }
 
         $this->assertDatabaseCount('tool_jobs', 0);
@@ -71,14 +76,16 @@ class SaasQuotaAndAuthTest extends TestCase
         Setting::setMany(['tool_overrides' => [
             'merge-pdf' => ['tier' => 'pro'],
             'scan-to-pdf' => ['tier' => 'pro'],
+            'create-pdf' => ['tier' => 'pro'],
             'ocr-pdf' => ['tier' => 'free'],
         ]]);
 
         $this->actingAs(User::factory()->create());
-        foreach (['merge-pdf', 'scan-to-pdf'] as $slug) {
+        foreach (['merge-pdf' => 'Tools/Show', 'scan-to-pdf' => 'ScanToPdf', 'create-pdf' => 'Tools/Show'] as $slug => $component) {
             $this->get('/tools/'.$slug)->assertOk()->assertInertia(fn (Assert $page) => $page
-                ->component('Tools/Locked')->url('/tools/'.$slug)
-                ->where('tool.slug', $slug)->where('tool.tier', 'pro')->missing('tool.options'));
+                ->component($component)->url('/tools/'.$slug)
+                ->where('tool.slug', $slug)->where('tool.tier', 'pro')
+                ->where('tool.options', config('pdftools.tools.'.$slug.'.options')));
             $this->postJson('/tools/'.$slug)->assertForbidden()->assertJson(['reason' => 'upgrade_required']);
         }
         $this->get('/tools/ocr-pdf')->assertOk()->assertInertia(fn (Assert $page) => $page
@@ -98,7 +105,8 @@ class SaasQuotaAndAuthTest extends TestCase
 
         $this->actingAs($user)->get('/tools/ocr-pdf')->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Tools/Show')->where('tool.tier', 'pro')->has('tool.options'));
+                ->component('Tools/Show')->where('tool.tier', 'pro')->has('tool.options')
+                ->where('planLimits.tiers', ['free', 'pro']));
         $this->post('/tools/ocr-pdf', [
             'files' => [UploadedFile::fake()->createWithContent('doc.pdf', '%PDF-1.4 test')],
         ])->assertRedirect();
@@ -109,7 +117,8 @@ class SaasQuotaAndAuthTest extends TestCase
 
         $subscription->update(['stripe_status' => 'canceled', 'ends_at' => now()->subDay()]);
         $this->actingAs($user->fresh())->get('/tools/ocr-pdf')->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Tools/Locked')->missing('tool.options'));
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Tools/Show')->has('tool.options')->where('planLimits.tiers', ['free']));
         $this->postJson('/tools/ocr-pdf')->assertForbidden();
         $this->assertDatabaseCount('tool_jobs', 1);
     }

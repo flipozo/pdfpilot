@@ -1,8 +1,9 @@
 <script setup>
-import { computed } from 'vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import { Camera } from '@lucide/vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import UpgradeDialog from '@/Components/UpgradeDialog.vue';
+import { useToolForm } from '@/composables/useToolForm';
 import FileDropzone from '@/Components/FileDropzone.vue';
 import FileList from '@/Components/FileList.vue';
 import ToolOptionsForm from '@/Components/ToolOptionsForm.vue';
@@ -12,33 +13,9 @@ const props = defineProps({
 });
 
 const page = usePage();
-const planLimits = computed(() => page.props.planLimits ?? { max_file_size_mb: 10, max_files_per_job: 3 });
-
-const form = useForm({
-    files: [],
-    options: Object.fromEntries(props.tool.options.map((option) => [option.key, option.default ?? ''])),
-});
-
-const maxFiles = computed(() => Math.min(props.tool.max_files, planLimits.value.max_files_per_job));
-
-const onFilesSelected = (incoming) => {
-    form.files = [...form.files, ...incoming].slice(0, maxFiles.value);
-};
-
-const removeFile = (index) => {
-    form.files = form.files.filter((_, i) => i !== index);
-};
-
-const moveFile = (from, to) => {
-    const copy = [...form.files];
-    const [item] = copy.splice(from, 1);
-    copy.splice(to, 0, item);
-    form.files = copy;
-};
-
-const submit = () => {
-    form.post('/tools/scan-to-pdf', { forceFormData: true });
-};
+const {
+    form, locked, upgradeOpen, planLimits, maxFiles, onFilesSelected, removeFile, moveFile, submit,
+} = useToolForm(props);
 </script>
 
 <template>
@@ -66,6 +43,8 @@ const submit = () => {
                     :max-files="maxFiles"
                     :max-file-size-mb="planLimits.max_file_size_mb"
                     capture="environment"
+                    :locked="locked"
+                    @upgrade-required="upgradeOpen = true"
                     @files-selected="onFilesSelected"
                 />
 
@@ -89,5 +68,6 @@ const submit = () => {
                 </button>
             </form>
         </section>
+        <UpgradeDialog v-model:open="upgradeOpen" :title="tool.name + ' is a Pro tool'" />
     </AppLayout>
 </template>
