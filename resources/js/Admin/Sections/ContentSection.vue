@@ -27,6 +27,7 @@ import {
 import { Copy, ExternalLink, File, Pencil, Plus, Save, Trash2 } from '@lucide/vue';
 import PageFormPage from './PageFormPage.vue';
 import PostFormPage from './PostFormPage.vue';
+import ThemeBuilderSection from './ThemeBuilderSection.vue';
 import { apiRequest, getXsrfToken } from '../api';
 
 const props = defineProps({
@@ -37,12 +38,13 @@ const props = defineProps({
     saving: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['save']);
+const emit = defineEmits(['save', 'navigate-tab']);
 
 const toast = useToast();
 
 const pagesList = ref((props.content?.pages || []).map((p) => ({ ...p })));
 const categoriesList = ref((props.content?.blogCategories || []).map((c) => ({ ...c })));
+const tagsList = ref((props.content?.blogTags || []).map((t) => ({ ...t })));
 const postsList = ref((props.content?.blogPosts || []).map((p) => ({ ...p })));
 const faqsList = ref((props.content?.faqs || []).map((f) => ({ ...f })));
 const messagesList = ref((props.content?.messages || []).map((m) => ({ ...m })));
@@ -125,22 +127,6 @@ const newCategory = reactive({ name: '', slug: '', description: '' });
 const newPost = reactive({ title: '', slug: '', blog_category_id: '', excerpt: '', content: '', is_published: true });
 const newFaq = reactive({ question: '', answer: '', category: 'General', sort_order: 0, is_published: true });
 
-const addHeaderLink = () => {
-    props.form.header_settings.links.push({ label: 'New Link', url: '/' });
-};
-
-const removeHeaderLink = (idx) => {
-    props.form.header_settings.links.splice(idx, 1);
-};
-
-const addFooterLink = () => {
-    props.form.footer_settings.links.push({ label: 'New Link', url: '/' });
-};
-
-const removeFooterLink = (idx) => {
-    props.form.footer_settings.links.splice(idx, 1);
-};
-
 const createPage = async () => {
     try {
         const res = await apiRequest('/admin/content/pages', 'POST', newPage);
@@ -175,6 +161,7 @@ const openEditPage = (page) => {
 const closePageForm = () => {
     creatingPage.value = false;
     editingPage.value = null;
+    emit('navigate-tab', 'content-pages');
     if (window.location.pathname !== '/admin/pages') {
         window.history.pushState({}, '', '/admin/pages');
     }
@@ -226,6 +213,7 @@ const openEditPost = (post) => {
 const closePostForm = () => {
     creatingPost.value = false;
     editingPost.value = null;
+    emit('navigate-tab', 'content-blog-posts');
     if (window.location.pathname !== '/admin/posts/blog-posts') {
         window.history.pushState({}, '', '/admin/posts/blog-posts');
     }
@@ -282,6 +270,61 @@ const deleteCategory = async (id) => {
         toast.success('Category deleted');
     } catch (err) {
         toast.error('Failed to delete category', err.message);
+    }
+};
+
+const newTag = reactive({ name: '', slug: '', description: '' });
+const editingTag = ref(null);
+const savingTag = ref(false);
+
+const startEditTag = (tag) => {
+    editingTag.value = tag;
+    Object.assign(newTag, {
+        name: tag.name || '',
+        slug: tag.slug || '',
+        description: tag.description || '',
+    });
+};
+
+const cancelEditTag = () => {
+    editingTag.value = null;
+    Object.assign(newTag, { name: '', slug: '', description: '' });
+};
+
+const saveTag = async () => {
+    if (!newTag.name) return;
+    savingTag.value = true;
+    try {
+        if (editingTag.value) {
+            const res = await apiRequest(`/admin/content/blog-tags/${editingTag.value.id}`, 'PATCH', newTag);
+            const idx = tagsList.value.findIndex((t) => t.id === editingTag.value.id);
+            if (idx !== -1) {
+                tagsList.value[idx] = res.tag;
+            }
+            toast.success('Tag updated');
+        } else {
+            const res = await apiRequest('/admin/content/blog-tags', 'POST', newTag);
+            tagsList.value.push(res.tag);
+            toast.success('Tag created');
+        }
+        cancelEditTag();
+    } catch (err) {
+        toast.error(editingTag.value ? 'Failed to update tag' : 'Failed to create tag', err.message);
+    } finally {
+        savingTag.value = false;
+    }
+};
+
+const deleteTag = async (id) => {
+    try {
+        await apiRequest(`/admin/content/blog-tags/${id}`, 'DELETE');
+        tagsList.value = tagsList.value.filter((t) => t.id !== id);
+        if (editingTag.value?.id === id) {
+            cancelEditTag();
+        }
+        toast.success('Tag deleted');
+    } catch (err) {
+        toast.error('Failed to delete tag', err.message);
     }
 };
 
@@ -632,6 +675,7 @@ const categoryColumns = [
             v-else
             :post="editingPost"
             :categories="categoriesList"
+            :tags="tagsList"
             :saving="savingPost"
             @cancel="closePostForm"
             @save="savePostForm"
@@ -723,32 +767,65 @@ const categoryColumns = [
         <div class="grid lg:grid-cols-12 gap-6 items-start">
             <Card class="lg:col-span-4">
                 <CardHeader class="border-b border-border pb-4">
-                    <CardTitle class="text-base">Add Tag</CardTitle>
+                    <CardTitle class="text-base">{{ editingTag ? `Edit ${editingTag.name}` : 'Add Tag' }}</CardTitle>
                 </CardHeader>
                 <CardContent class="pt-5 space-y-4">
                     <FormField label="Name" required>
-                        <Input placeholder="Enter tag name" disabled />
+                        <Input v-model="newTag.name" placeholder="Enter tag name" />
                     </FormField>
                     <FormField label="Slug">
-                        <Input placeholder="example-tag" disabled />
+                        <Input v-model="newTag.slug" placeholder="example-tag" />
                     </FormField>
-                    <p class="text-xs text-muted-foreground">Tag storage is not yet configured in the backend database.</p>
+                    <FormField label="Description">
+                        <Textarea v-model="newTag.description" rows="3" placeholder="Optional description" />
+                    </FormField>
+                    <div class="flex items-center gap-2">
+                        <Button v-if="editingTag" variant="outline" class="flex-1" @click="cancelEditTag">
+                            Cancel
+                        </Button>
+                        <Button class="flex-1" :disabled="!newTag.name" :loading="savingTag" @click="saveTag">
+                            {{ editingTag ? 'Save Tag' : 'Add Tag' }}
+                        </Button>
+                    </div>
                 </CardContent>
             </Card>
 
             <div class="lg:col-span-8">
                 <DataTable
-                    :rows="[]"
+                    :rows="tagsList"
                     :columns="[
-                        { id: 'name', header: 'Name', accessorKey: 'name' },
-                        { id: 'slug', header: 'Slug', accessorKey: 'slug' },
-                        { id: 'posts_count', header: 'Posts', accessorKey: 'posts_count' },
+                        { id: 'name', header: 'Name', accessorKey: 'name', sortable: true },
+                        { id: 'slug', header: 'Slug', accessorKey: 'slug', sortable: true },
+                        { id: 'posts_count', header: 'Posts', accessorFn: (row) => row.posts_count ?? 0, sortable: true },
                     ]"
                     :get-row-id="(row) => String(row.id)"
                     search-placeholder="Search tags..."
                     empty-title="No tags yet"
-                    empty-description="Tags will appear here once backend storage is added."
-                />
+                >
+                    <template #cell-name="{ row }">
+                        <div>
+                            <p class="font-medium leading-tight">{{ row.name }}</p>
+                            <p v-if="row.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-1">{{ row.description }}</p>
+                        </div>
+                    </template>
+                    <template #cell-slug="{ row }">
+                        <span class="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 font-mono text-xs text-foreground">
+                            /{{ row.slug }}
+                        </span>
+                    </template>
+                    <template #cell-posts_count="{ row }">
+                        <span class="text-xs text-muted-foreground">{{ row.posts_count ?? 0 }}</span>
+                    </template>
+                    <template #actions="{ row }">
+                        <ActionMenu
+                            variant="dots"
+                            :items="[
+                                { label: 'Edit', icon: Pencil, onSelect: () => startEditTag(row) },
+                                { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => deleteTag(row.id) },
+                            ]"
+                        />
+                    </template>
+                </DataTable>
             </div>
         </div>
     </div>
@@ -906,119 +983,5 @@ const categoryColumns = [
         </FormSection>
     </div>
 
-    <!-- Content: Header & Footer Builder -->
-    <div v-if="activeTab === 'content-header-builder'" class="space-y-6">
-        <PageHeader title="Header Builder" description="Customize your site header navigation and call to action.">
-            <template #actions>
-                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
-                    {{ saving ? 'Saving...' : 'Save Changes' }}
-                </Button>
-            </template>
-        </PageHeader>
-
-        <div class="grid gap-6 lg:grid-cols-12">
-            <div class="space-y-6 lg:col-span-7">
-                <Card>
-                    <CardHeader class="flex flex-row items-center justify-between space-y-0">
-                        <CardTitle class="text-base">Header Settings</CardTitle>
-                        <Button variant="outline" size="sm" @click="addHeaderLink">
-                            <Plus class="mr-1.5 h-4 w-4" /> Add Nav Link
-                        </Button>
-                    </CardHeader>
-                    <CardContent class="space-y-4">
-                        <div class="grid gap-3 sm:grid-cols-3">
-                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2"><span class="text-xs font-medium">Sticky Header</span><Switch v-model="form.header_settings.sticky" /></div>
-                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2"><span class="text-xs font-medium">Show Brand Text</span><Switch v-model="form.header_settings.show_brand_text" /></div>
-                            <div class="flex items-center justify-between rounded-lg border border-border px-3 py-2"><span class="text-xs font-medium">Auth Buttons</span><Switch v-model="form.header_settings.show_auth_buttons" /></div>
-                        </div>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <FormField label="CTA Button Label"><Input v-model="form.header_settings.cta_label" placeholder="Pricing" /></FormField>
-                            <FormField label="CTA Button URL"><Input v-model="form.header_settings.cta_url" placeholder="/pricing" /></FormField>
-                        </div>
-                        <div class="space-y-2 pt-1">
-                            <p class="text-sm font-medium">Custom Navigation Links</p>
-                            <p v-if="!form.header_settings.links.length" class="text-xs text-muted-foreground">No custom links added. Add links to display them in the top navigation bar.</p>
-                            <div v-for="(link, idx) in form.header_settings.links" :key="idx" class="flex items-center gap-2">
-                                <Input v-model="link.label" placeholder="Label" class="w-40" />
-                                <Input v-model="link.url" placeholder="/path" class="flex-1 text-xs" />
-                                <Button variant="ghost" size="sm" @click="removeHeaderLink(idx)"><Trash2 class="h-4 w-4 text-destructive" /></Button>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-            <div class="lg:col-span-5">
-                <Card>
-                    <CardHeader>
-                        <CardTitle class="text-base">Header Preview</CardTitle>
-                    </CardHeader>
-                    <CardContent class="space-y-4">
-                        <div class="rounded-lg border border-border overflow-hidden bg-background">
-                            <div class="flex items-center justify-between gap-2 border-b border-border px-4 py-3 text-xs">
-                                <div class="flex items-center gap-2 font-semibold">
-                                    <span class="inline-block w-5 h-5 rounded bg-primary/15 text-primary text-center leading-5">P</span>
-                                    <span v-if="form.header_settings.show_brand_text">{{ form.appearance?.brand_name || 'PDFPilot' }}</span>
-                                </div>
-                                <div class="flex items-center gap-3 text-muted-foreground overflow-hidden">
-                                    <span v-for="(l, i) in form.header_settings.links" :key="i" class="truncate">{{ l.label }}</span>
-                                    <span v-if="form.header_settings.cta_label" class="px-2 py-0.5 rounded bg-primary text-primary-foreground font-medium">
-                                        {{ form.header_settings.cta_label }}
-                                    </span>
-                                </div>
-                            </div>
-                            <div class="px-4 py-8 text-center text-xs text-muted-foreground">Site Content Area</div>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-        </div>
-    </div>
-
-    <div v-if="activeTab === 'content-footer-builder'" class="space-y-6">
-        <PageHeader title="Footer Builder" description="Customize your site footer content and links.">
-            <template #actions>
-                <Button shortcut="⌘S" :loading="saving" @click="emit('save')">
-                    {{ saving ? 'Saving...' : 'Save Changes' }}
-                </Button>
-            </template>
-        </PageHeader>
-
-        <div class="grid gap-6 lg:grid-cols-12">
-            <div class="space-y-6 lg:col-span-7">
-                <Card>
-                    <CardHeader class="flex flex-row items-center justify-between space-y-0">
-                        <CardTitle class="text-base">Footer Settings</CardTitle>
-                        <Button variant="outline" size="sm" @click="addFooterLink"><Plus class="mr-1.5 h-4 w-4" /> Add Footer Link</Button>
-                    </CardHeader>
-                    <CardContent class="space-y-4">
-                        <FormField label="Footer Description"><Input v-model="form.footer_settings.description" /></FormField>
-                        <FormField label="Copyright Text"><Input v-model="form.footer_settings.copyright" /></FormField>
-                        <div class="space-y-2 pt-1">
-                            <p class="text-sm font-medium">Footer Links</p>
-                            <p v-if="!form.footer_settings.links.length" class="text-xs text-muted-foreground">No footer links added yet.</p>
-                            <div v-for="(link, idx) in form.footer_settings.links" :key="idx" class="flex items-center gap-2">
-                                <Input v-model="link.label" placeholder="Label" class="w-40" />
-                                <Input v-model="link.url" placeholder="/path" class="flex-1 text-xs" />
-                                <Button variant="ghost" size="sm" @click="removeFooterLink(idx)"><Trash2 class="h-4 w-4 text-destructive" /></Button>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-            <div class="lg:col-span-5">
-                <Card>
-                    <CardHeader><CardTitle class="text-base">Footer Preview</CardTitle></CardHeader>
-                    <CardContent>
-                        <div class="space-y-3 rounded-lg border border-border bg-muted/30 p-4 text-xs">
-                            <p class="text-muted-foreground">{{ form.footer_settings.description || 'Footer description...' }}</p>
-                            <div class="flex flex-wrap gap-3 text-foreground/80">
-                                <span v-for="(link, idx) in form.footer_settings.links" :key="idx">{{ link.label || 'Link' }}</span>
-                            </div>
-                            <p class="border-t border-border pt-3 text-muted-foreground">{{ form.footer_settings.copyright || '© All rights reserved.' }}</p>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-        </div>
-    </div>
+    <ThemeBuilderSection v-if="activeTab === 'content-header-builder' || activeTab === 'content-footer-builder'" :active-tab="activeTab" :form="form" />
 </template>

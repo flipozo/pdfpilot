@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
+use App\Models\BlogTag;
 use App\Models\ContactMessage;
 use App\Models\Coupon;
 use App\Models\CreditLedger;
@@ -160,6 +161,8 @@ class AdminDashboardController extends Controller
                 'links' => [],
             ], (array) Setting::getValue('header_settings', [])),
             'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
+            'header_layouts' => (array) Setting::getValue('header_layouts', []),
+            'footer_layouts' => (array) Setting::getValue('footer_layouts', []),
             'payment_settings' => array_merge($defaults['payment_settings'], (array) Setting::getValue('payment_settings', []), [
                 'payments_count' => Payment::query()->count(),
             ]),
@@ -194,8 +197,9 @@ class AdminDashboardController extends Controller
 
         $content = [
             'pages' => Page::query()->latest()->get(['id', 'title', 'slug', 'content', 'meta_description', 'is_published', 'updated_at']),
-            'blogCategories' => BlogCategory::query()->orderBy('name')->get(['id', 'name', 'slug', 'description']),
-            'blogPosts' => BlogPost::query()->with('category:id,name,slug')->latest()->get(['id', 'blog_category_id', 'title', 'slug', 'excerpt', 'content', 'is_published', 'published_at']),
+            'blogCategories' => BlogCategory::query()->withCount('posts')->orderBy('name')->get(['id', 'name', 'slug', 'description']),
+            'blogTags' => BlogTag::query()->withCount('posts')->orderBy('name')->get(['id', 'name', 'slug', 'description']),
+            'blogPosts' => BlogPost::query()->with(['category:id,name,slug', 'tags:id,name,slug'])->latest()->get(['id', 'blog_category_id', 'title', 'slug', 'excerpt', 'content', 'is_published', 'published_at']),
             'faqs' => Faq::query()->orderBy('sort_order')->orderBy('id')->get(['id', 'question', 'answer', 'category', 'sort_order', 'is_published']),
             'messages' => ContactMessage::query()->latest()->limit(100)->get(['id', 'name', 'email', 'subject', 'message', 'is_read', 'ip_address', 'created_at']),
             'unreadMessagesCount' => ContactMessage::query()->where('is_read', false)->count(),
@@ -415,6 +419,8 @@ class AdminDashboardController extends Controller
             'footer_settings.links' => ['nullable', 'array'],
             'footer_settings.links.*.label' => ['required_with:footer_settings.links', 'string', 'max:80'],
             'footer_settings.links.*.url' => ['required_with:footer_settings.links', 'string', 'max:255'],
+            'header_layouts' => ['nullable', 'array', 'max:25'],
+            'footer_layouts' => ['nullable', 'array', 'max:25'],
             'payment_settings' => ['nullable', 'array'],
             'payment_settings.currency' => ['nullable', 'string', 'size:3', new ValidCurrency],
             'payment_settings.number_format' => ['nullable', 'string', 'in:comma_dot,dot_comma'],
@@ -614,6 +620,12 @@ class AdminDashboardController extends Controller
         if (isset($validated['footer_settings'])) {
             $dbSettings['footer_settings'] = $validated['footer_settings'];
         }
+        if (isset($validated['header_layouts'])) {
+            $dbSettings['header_layouts'] = array_values($validated['header_layouts']);
+        }
+        if (isset($validated['footer_layouts'])) {
+            $dbSettings['footer_layouts'] = array_values($validated['footer_layouts']);
+        }
         if (isset($validated['payment_settings'])) {
             $paymentSettings = $validated['payment_settings'];
             if (! empty($paymentSettings['currency'])) {
@@ -740,7 +752,7 @@ class AdminDashboardController extends Controller
         }
 
         $zipPath = $request->file('file')->getRealPath();
-        $zip = new \ZipArchive();
+        $zip = new \ZipArchive;
         if ($zip->open($zipPath) !== true) {
             return response()->json([
                 'message' => 'Could not open the uploaded ZIP archive.',
@@ -829,7 +841,7 @@ class AdminDashboardController extends Controller
                 'files_updated' => $filesUpdated,
                 'migration_output' => $migrationOutput,
             ]);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $zip->close();
 
             return response()->json([

@@ -6,6 +6,7 @@ import {
     CardContent,
     CardHeader,
     CardTitle,
+    Checkbox,
     FormField,
     Input,
     Select,
@@ -21,6 +22,7 @@ import { ExternalLink, Info } from '@lucide/vue';
 const props = defineProps({
     post: { type: Object, default: null },
     categories: { type: Array, default: () => [] },
+    tags: { type: Array, default: () => [] },
     saving: { type: Boolean, default: false },
 });
 
@@ -32,6 +34,7 @@ const defaults = () => ({
     title: '',
     slug: '',
     blog_category_id: '',
+    tag_ids: [],
     excerpt: '',
     content: '',
     is_published: false,
@@ -51,6 +54,7 @@ watch(
             title: post.title || '',
             slug: post.slug || '',
             blog_category_id: post.blog_category_id ? String(post.blog_category_id) : '',
+            tag_ids: Array.isArray(post.tags) ? post.tags.map((t) => Number(t.id)) : [],
             excerpt: post.excerpt || '',
             content: post.content || '',
             is_published: Boolean(post.is_published ?? false),
@@ -59,11 +63,23 @@ watch(
     { immediate: true },
 );
 
+const toggleTag = (tagId, checked) => {
+    const id = Number(tagId);
+    if (checked) {
+        if (!form.tag_ids.includes(id)) {
+            form.tag_ids.push(id);
+        }
+    } else {
+        form.tag_ids = form.tag_ids.filter((t) => t !== id);
+    }
+};
+
 const submit = () => {
     emit('save', {
         title: form.title,
         slug: form.slug || undefined,
         blog_category_id: form.blog_category_id ? Number(form.blog_category_id) : null,
+        tag_ids: [...form.tag_ids],
         excerpt: form.excerpt || null,
         content: form.content || '',
         is_published: Boolean(form.is_published),
@@ -161,7 +177,7 @@ const submit = () => {
                             </button>
                         </div>
 
-                        <div class="pt-3 border-t border-border">
+                        <div class="pt-3 border-t border-border space-y-4">
                             <FormField label="Category">
                                 <Select
                                     :model-value="form.blog_category_id ? String(form.blog_category_id) : 'none'"
@@ -175,6 +191,23 @@ const submit = () => {
                                         <SelectItem v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</SelectItem>
                                     </SelectContent>
                                 </Select>
+                            </FormField>
+
+                            <FormField label="Tags">
+                                <div v-if="tags.length > 0" class="space-y-2 max-h-48 overflow-y-auto rounded-lg border border-border p-3">
+                                    <label
+                                        v-for="tag in tags"
+                                        :key="tag.id"
+                                        class="flex items-center gap-2 text-sm text-foreground cursor-pointer select-none"
+                                    >
+                                        <Checkbox
+                                            :model-value="form.tag_ids.includes(Number(tag.id))"
+                                            @update:model-value="(val) => toggleTag(tag.id, val)"
+                                        />
+                                        <span>{{ tag.name }}</span>
+                                    </label>
+                                </div>
+                                <p v-else class="text-xs text-muted-foreground">No tags created yet. Add tags under Posts &gt; Tags.</p>
                             </FormField>
                         </div>
                     </CardContent>

@@ -38,9 +38,12 @@ const TAB_PATHS = {
     'sales-coupons': '/admin/coupons',
     users: '/admin/users',
     'content-pages': '/admin/pages',
+    'content-pages-create': '/admin/pages/create',
     'content-media': '/admin/media',
     'content-blog-posts': '/admin/posts/blog-posts',
+    'content-blog-posts-create': '/admin/posts/blog-posts/create',
     'content-blog-categories': '/admin/posts/blog-categories',
+    'content-blog-tags': '/admin/posts/tags',
     'content-faq': '/admin/faq',
     'content-messages': '/admin/messages',
     'content-contact-form': '/admin/contact-form',
@@ -103,12 +106,18 @@ const PATH_TO_TAB = {
     '/admin/sales/taxes': 'settings-taxes',
     '/admin/settings/sign-in': 'settings-signin',
     '/admin/users/sign-in-settings': 'settings-signin',
-    '/admin/content/pages': 'content-pages',
-    '/admin/content/media': 'content-media',
     '/admin/blog-posts': 'content-blog-posts',
+    '/admin/blog-posts/create': 'content-blog-posts-create',
     '/admin/blog-categories': 'content-blog-categories',
+    '/admin/blog-tags': 'content-blog-tags',
+    '/admin/posts/blog-tags': 'content-blog-tags',
+    '/admin/content/pages': 'content-pages',
+    '/admin/content/pages/create': 'content-pages-create',
+    '/admin/content/media': 'content-media',
     '/admin/content/blog-posts': 'content-blog-posts',
+    '/admin/content/blog-posts/create': 'content-blog-posts-create',
     '/admin/content/blog-categories': 'content-blog-categories',
+    '/admin/content/blog-tags': 'content-blog-tags',
     '/admin/content/faq': 'content-faq',
     '/admin/content/messages': 'content-messages',
     '/admin/content/contact-form': 'content-contact-form',
@@ -348,6 +357,8 @@ const form = reactive({
         copyright: props.settings.footer_settings?.copyright || '',
         links: (props.settings.footer_settings?.links || []).map((l) => ({ ...l })),
     },
+    header_layouts: props.settings.header_layouts || [],
+    footer_layouts: props.settings.footer_layouts || [],
     payment_settings: {
         currency: props.settings.payment_settings?.currency || 'USD',
         number_format: props.settings.payment_settings?.number_format || 'comma_dot',
@@ -536,6 +547,7 @@ const sectionGroup = computed(() => {
             :form="form"
             :saving="saving"
             @save="saveSettings"
+            @navigate-tab="activeTab = $event"
         />
 
         <SettingsSection

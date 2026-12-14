@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
+use App\Models\BlogTag;
 use App\Models\ContactMessage;
 use App\Models\Faq;
 use App\Models\Page;
@@ -87,7 +88,7 @@ class ContentAdminController extends Controller
 
         activity('admin')->causedBy($request->user())->withProperties(['target' => $category->slug])->log('content.category_created');
 
-        return response()->json(['ok' => true, 'category' => $category], 201);
+        return response()->json(['ok' => true, 'category' => $category->loadCount('posts')], 201);
     }
 
     public function updateCategory(Request $request, BlogCategory $category): JsonResponse
@@ -104,7 +105,7 @@ class ContentAdminController extends Controller
             'description' => $validated['description'] ?? null,
         ]);
 
-        return response()->json(['ok' => true, 'category' => $category->fresh()]);
+        return response()->json(['ok' => true, 'category' => $category->fresh()->loadCount('posts')]);
     }
 
     public function destroyCategory(Request $request, BlogCategory $category): JsonResponse
@@ -116,12 +117,61 @@ class ContentAdminController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    public function storeTag(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'slug' => ['nullable', 'string', 'max:120', Rule::unique('blog_tags', 'slug')],
+            'description' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $tag = BlogTag::query()->create([
+            'name' => $validated['name'],
+            'slug' => Str::slug(($validated['slug'] ?? null) ?: $validated['name']),
+            'description' => $validated['description'] ?? null,
+        ]);
+
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $tag->slug])->log('content.tag_created');
+
+        return response()->json(['ok' => true, 'tag' => $tag->loadCount('posts')], 201);
+    }
+
+    public function updateTag(Request $request, BlogTag $tag): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'slug' => ['required', 'string', 'max:120', Rule::unique('blog_tags', 'slug')->ignore($tag->id)],
+            'description' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $tag->update([
+            'name' => $validated['name'],
+            'slug' => Str::slug($validated['slug']),
+            'description' => $validated['description'] ?? null,
+        ]);
+
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $tag->slug])->log('content.tag_updated');
+
+        return response()->json(['ok' => true, 'tag' => $tag->fresh()->loadCount('posts')]);
+    }
+
+    public function destroyTag(Request $request, BlogTag $tag): JsonResponse
+    {
+        $slug = $tag->slug;
+        $tag->delete();
+        activity('admin')->causedBy($request->user())->withProperties(['target' => $slug])->log('content.tag_deleted');
+
+        return response()->json(['ok' => true]);
+    }
+
     public function storePost(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:200'],
             'slug' => ['nullable', 'string', 'max:200', Rule::unique('blog_posts', 'slug')],
             'blog_category_id' => ['nullable', 'integer', 'exists:blog_categories,id'],
+            'tag_ids' => ['nullable', 'array'],
+            'tag_ids.*' => ['integer', 'exists:blog_tags,id'],
             'excerpt' => ['nullable', 'string', 'max:500'],
             'content' => ['required', 'string'],
             'is_published' => ['boolean'],
@@ -139,9 +189,13 @@ class ContentAdminController extends Controller
             'published_at' => $isPublished ? now() : null,
         ]);
 
+        if (isset($validated['tag_ids'])) {
+            $post->tags()->sync($validated['tag_ids']);
+        }
+
         activity('admin')->causedBy($request->user())->withProperties(['target' => $post->slug])->log('content.post_created');
 
-        return response()->json(['ok' => true, 'post' => $post->load('category:id,name,slug')], 201);
+        return response()->json(['ok' => true, 'post' => $post->load(['category:id,name,slug', 'tags:id,name,slug'])], 201);
     }
 
     public function updatePost(Request $request, BlogPost $post): JsonResponse
@@ -150,6 +204,8 @@ class ContentAdminController extends Controller
             'title' => ['required', 'string', 'max:200'],
             'slug' => ['required', 'string', 'max:200', Rule::unique('blog_posts', 'slug')->ignore($post->id)],
             'blog_category_id' => ['nullable', 'integer', 'exists:blog_categories,id'],
+            'tag_ids' => ['nullable', 'array'],
+            'tag_ids.*' => ['integer', 'exists:blog_tags,id'],
             'excerpt' => ['nullable', 'string', 'max:500'],
             'content' => ['required', 'string'],
             'is_published' => ['boolean'],
@@ -166,9 +222,13 @@ class ContentAdminController extends Controller
             'published_at' => $isPublished ? ($post->published_at ?? now()) : null,
         ]);
 
+        if (isset($validated['tag_ids'])) {
+            $post->tags()->sync($validated['tag_ids']);
+        }
+
         activity('admin')->causedBy($request->user())->withProperties(['target' => $post->slug])->log('content.post_updated');
 
-        return response()->json(['ok' => true, 'post' => $post->fresh()->load('category:id,name,slug')]);
+        return response()->json(['ok' => true, 'post' => $post->fresh()->load(['category:id,name,slug', 'tags:id,name,slug'])]);
     }
 
     public function destroyPost(Request $request, BlogPost $post): JsonResponse
