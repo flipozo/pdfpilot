@@ -73,7 +73,7 @@ class HandleInertiaRequests extends Middleware
             'plan' => $plan,
             'planLimits' => $planResolver->limits($plan),
             'siteSettings' => [
-                'appearance' => array_merge($defaults['appearance'], (array) Setting::getValue('appearance', [])),
+                'appearance' => Setting::appearance(),
                 'cookie_consent' => array_merge($defaults['cookie_consent'], (array) Setting::getValue('cookie_consent', [])),
                 'navigationTools' => fn (): array => array_map(
                     fn (array $tool): array => array_intersect_key($tool, array_flip(['slug', 'name', 'category', 'tier', 'enabled'])),
@@ -81,7 +81,7 @@ class HandleInertiaRequests extends Middleware
                 ),
                 'toolCategories' => config('pdftools.categories', []),
                 'plans' => config('pdftools.plans', []),
-                'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
+                'footer_settings' => Setting::footerSettings(),
                 'header_layouts' => $this->publishedLayout('header_layouts'),
                 'footer_layouts' => $this->publishedLayout('footer_layouts'),
                 'ads' => [

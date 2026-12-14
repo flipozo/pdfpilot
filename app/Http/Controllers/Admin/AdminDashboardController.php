@@ -99,8 +99,9 @@ class AdminDashboardController extends Controller
 
         $defaults = Setting::defaults();
 
+        $appearance = Setting::appearance();
         $settings = [
-            'app_name' => (string) config('app.name', 'PDFTools'),
+            'app_name' => $appearance['brand_name'],
             'app_url' => (string) config('app.url', ''),
             'site_description' => (string) Setting::getValue('site_description', $defaults['site_description']),
             'shared_hosting' => (bool) config('pdftools.shared_hosting', false),
@@ -133,7 +134,7 @@ class AdminDashboardController extends Controller
                 'from_address' => (string) config('mail.from.address', 'hello@example.com'),
                 'from_name' => (string) config('mail.from.name', 'PDFTools'),
             ],
-            'appearance' => array_merge($defaults['appearance'], (array) Setting::getValue('appearance', [])),
+            'appearance' => $appearance,
             'email_templates' => array_merge($defaults['email_templates'], (array) Setting::getValue('email_templates', [])),
             'mailing_settings' => array_merge($defaults['mailing_settings'], (array) Setting::getValue('mailing_settings', [])),
             'email_reminders' => array_merge($defaults['email_reminders'], (array) Setting::getValue('email_reminders', [])),
@@ -149,7 +150,7 @@ class AdminDashboardController extends Controller
             'seo_pages' => Setting::getValue('seo_pages', $defaults['seo_pages']),
             'seo_redirects' => Setting::getValue('seo_redirects', $defaults['seo_redirects']),
             'contact_form' => array_merge($defaults['contact_form'], (array) Setting::getValue('contact_form', [])),
-            'footer_settings' => array_merge($defaults['footer_settings'], (array) Setting::getValue('footer_settings', [])),
+            'footer_settings' => Setting::footerSettings(),
             'header_layouts' => (array) Setting::getValue('header_layouts', []),
             'footer_layouts' => (array) Setting::getValue('footer_layouts', []),
             'payment_settings' => array_merge($defaults['payment_settings'], (array) Setting::getValue('payment_settings', []), [
@@ -529,7 +530,7 @@ class AdminDashboardController extends Controller
 
         $appearance = isset($validated['appearance'])
             ? $validated['appearance']
-            : (array) Setting::getValue('appearance', Setting::defaults()['appearance']);
+            : Setting::appearance();
         $appearance['brand_name'] = $validated['app_name'];
         $dbSettings['appearance'] = $appearance;
         if (isset($validated['email_templates'])) {

@@ -82,6 +82,37 @@ class Setting extends Model
     /**
      * @return array<string, mixed>
      */
+    public static function appearance(): array
+    {
+        $defaults = self::defaults()['appearance'];
+        $appearance = (array) self::getValue('appearance', []);
+
+        if (blank($appearance['brand_name'] ?? null) || ($appearance['brand_name'] ?? null) === 'Laravel') {
+            unset($appearance['brand_name']);
+        }
+        if (($appearance['footer_text'] ?? null) === 'PDFTools — Private, temporary PDF & image processing.') {
+            unset($appearance['footer_text']);
+        }
+
+        return array_merge($defaults, $appearance);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function footerSettings(): array
+    {
+        $footer = (array) self::getValue('footer_settings', []);
+        if (($footer['copyright'] ?? null) === 'PDFTools — All rights reserved.') {
+            unset($footer['copyright']);
+        }
+
+        return array_merge(self::defaults()['footer_settings'], $footer);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public static function defaults(): array
     {
         $name = config('app.name');

@@ -9,7 +9,7 @@
     $adsenseId = (! empty($adSettings['enabled'])) ? trim((string) ($adSettings['adsense_publisher_id'] ?? '')) : '';
 
     $seoSettings = array_merge($defaults['seo_settings'], (array) \App\Models\Setting::getValue('seo_settings', []));
-    $appearance = array_merge($defaults['appearance'], (array) \App\Models\Setting::getValue('appearance', []));
+    $appearance = \App\Models\Setting::appearance();
     $seoPages = (array) \App\Models\Setting::getValue('seo_pages', $defaults['seo_pages']);
     $currentPath = '/'.ltrim(request()->getPathInfo(), '/');
     $matchedSeo = collect($seoPages)->first(fn ($p) => is_array($p) && ('/'.ltrim((string) ($p['path'] ?? ''), '/')) === $currentPath);

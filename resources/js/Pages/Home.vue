@@ -5,7 +5,6 @@ import { ArrowRight, CheckCircle2, FileCheck2, Lock, Search, ShieldCheck, Sparkl
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { usePlanDetails } from '@/Components/planDetails';
 import ToolCard from '@/Components/ToolCard.vue';
-import UpgradeDialog from '@/Components/UpgradeDialog.vue';
 
 const props = defineProps({
     tools: { type: Array, default: () => [] },
@@ -17,8 +16,6 @@ const page = usePage();
 const userPlan = computed(() => page.props.plan ?? 'guest');
 const search = ref('');
 const activeCategory = ref('all');
-const upgradeOpen = ref(false);
-const selectedProTool = ref(null);
 
 const enabledTools = computed(() => props.tools.filter((tool) => tool.enabled));
 const availableCategories = computed(() => Object.fromEntries(Object.entries(props.categories)
@@ -33,11 +30,6 @@ const filteredTools = computed(() => {
         return tool.name.toLowerCase().includes(q) || tool.description.toLowerCase().includes(q);
     });
 });
-
-const handleUpgradeRequired = (tool) => {
-    selectedProTool.value = tool;
-    upgradeOpen.value = true;
-};
 
 const { brand, plans } = usePlanDetails();
 </script>
@@ -103,8 +95,6 @@ const { brand, plans } = usePlanDetails();
                         v-for="tool in filteredTools"
                         :key="tool.slug"
                         :tool="tool"
-                        :user-plan="userPlan"
-                        @upgrade-required="handleUpgradeRequired"
                     />
                 </div>
             </div>
@@ -243,10 +233,5 @@ const { brand, plans } = usePlanDetails();
                 </div>
             </div>
         </section>
-
-        <UpgradeDialog
-            v-model:open="upgradeOpen"
-            :title="selectedProTool ? `${selectedProTool.name} is a Pro tool` : 'Upgrade to ' + brand + ' Pro'"
-        />
     </AppLayout>
 </template>

@@ -81,6 +81,28 @@ class AdminDashboardTest extends TestCase
             ->where('siteSettings.header_layouts.0.devices.mobile.0.visibleMobile', true));
     }
 
+    public function test_legacy_brand_placeholders_follow_the_site_name_and_custom_values_are_preserved(): void
+    {
+        config(['app.name' => 'Test Studio']);
+        Setting::setMany([
+            'appearance' => ['brand_name' => 'Laravel', 'footer_text' => 'PDFTools — Private, temporary PDF & image processing.'],
+            'footer_settings' => ['copyright' => 'PDFTools — All rights reserved.'],
+        ]);
+        $this->get('/')->assertInertia(fn ($page) => $page
+            ->where('siteSettings.appearance.brand_name', 'Test Studio')
+            ->where('siteSettings.appearance.footer_text', Setting::defaults()['appearance']['footer_text'])
+            ->where('siteSettings.footer_settings.copyright', Setting::defaults()['footer_settings']['copyright']));
+
+        Setting::setMany([
+            'appearance' => ['brand_name' => 'Custom', 'footer_text' => 'Welcome'],
+            'footer_settings' => ['copyright' => 'Custom copyright'],
+        ]);
+        $this->get('/')->assertInertia(fn ($page) => $page
+            ->where('siteSettings.appearance.brand_name', 'Custom')
+            ->where('siteSettings.appearance.footer_text', 'Welcome')
+            ->where('siteSettings.footer_settings.copyright', 'Custom copyright'));
+    }
+
     public function test_admin_can_update_settings(): void
     {
         $admin = $this->createAdmin();

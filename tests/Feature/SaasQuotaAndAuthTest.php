@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\EnsureGuestCookie;
+use App\Jobs\ProcessToolJob;
+use App\Models\Setting;
 use App\Models\ToolJob;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,6 +37,76 @@ class SaasQuotaAndAuthTest extends TestCase
             ->post('/tools/compress-pdf', ['files' => [$pdf]], ['Accept' => 'application/json'])
             ->assertStatus(429)
             ->assertJson(['reason' => 'daily_limit']);
+    }
+
+    public function test_guests_and_free_users_cannot_open_or_submit_pro_tools(): void
+    {
+        Queue::fake();
+        config(['pdftools.shared_hosting' => false]);
+
+        foreach ([null, User::factory()->create()] as $user) {
+            if ($user !== null) {
+                $this->actingAs($user);
+            }
+
+            $this->get('/tools/ocr-pdf')->assertRedirect(route('home'))
+                ->assertSessionHas('upgrade_tool', 'ocr-pdf');
+            $this->get('/')->assertInertia(fn ($page) => $page
+                ->component('Home')->where('flash.upgrade_tool', 'ocr-pdf'));
+            $this->getJson('/tools/ocr-pdf')->assertForbidden()->assertJson(['reason' => 'upgrade_required']);
+            $this->postJson('/tools/ocr-pdf')->assertForbidden()->assertJson(['reason' => 'upgrade_required']);
+            $this->post('/tools/ocr-pdf', [
+                'files' => [UploadedFile::fake()->createWithContent('doc.pdf', '%PDF-1.4 test')],
+            ], ['X-Inertia' => 'true'])->assertRedirect(route('home'))->assertSessionHas('upgrade_tool', 'ocr-pdf');
+        }
+
+        $this->assertDatabaseCount('tool_jobs', 0);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_admin_tier_overrides_apply_to_regular_and_scan_routes(): void
+    {
+        Queue::fake();
+        config(['pdftools.shared_hosting' => false]);
+        Setting::setMany(['tool_overrides' => [
+            'merge-pdf' => ['tier' => 'pro'],
+            'scan-to-pdf' => ['tier' => 'pro'],
+            'ocr-pdf' => ['tier' => 'free'],
+        ]]);
+
+        $this->actingAs(User::factory()->create());
+        foreach (['merge-pdf', 'scan-to-pdf'] as $slug) {
+            $this->get('/tools/'.$slug)->assertRedirect(route('home'))->assertSessionHas('upgrade_tool', $slug);
+            $this->postJson('/tools/'.$slug)->assertForbidden()->assertJson(['reason' => 'upgrade_required']);
+        }
+        $this->get('/tools/ocr-pdf')->assertOk()->assertInertia(fn ($page) => $page->where('tool.tier', 'free'));
+        $this->assertDatabaseCount('tool_jobs', 0);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_pro_subscriber_can_open_and_queue_a_pro_tool_until_subscription_ends(): void
+    {
+        Queue::fake();
+        config(['pdftools.shared_hosting' => false]);
+        $user = User::factory()->create();
+        $subscription = $user->subscriptions()->create([
+            'type' => 'default', 'stripe_id' => 'sub_pro_test', 'stripe_status' => 'active',
+        ]);
+
+        $this->actingAs($user)->get('/tools/ocr-pdf')->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Tools/Show')->where('tool.tier', 'pro'));
+        $this->post('/tools/ocr-pdf', [
+            'files' => [UploadedFile::fake()->createWithContent('doc.pdf', '%PDF-1.4 test')],
+        ])->assertRedirect();
+        $job = ToolJob::query()->sole();
+        $this->assertSame('pro', $job->tier);
+        Queue::assertPushedOn('pdf-priority', ProcessToolJob::class);
+        File::deleteDirectory(storage_path('app/tmp/'.$job->id));
+
+        $subscription->update(['stripe_status' => 'canceled', 'ends_at' => now()->subDay()]);
+        $this->actingAs($user->fresh())->get('/tools/ocr-pdf')->assertRedirect(route('home'));
+        $this->postJson('/tools/ocr-pdf')->assertForbidden();
+        $this->assertDatabaseCount('tool_jobs', 1);
     }
 
     public function test_authenticated_dashboard_and_account_deletion_cleans_jobs(): void
