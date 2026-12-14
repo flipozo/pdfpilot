@@ -35,6 +35,7 @@ class AdminDashboardTest extends TestCase
 
         $this->actingAs($user)->get('/admin')->assertForbidden();
         $this->actingAs($user)->patchJson('/admin/settings', [])->assertForbidden();
+        $this->actingAs($user)->patchJson('/admin/theme-builder/header', [])->assertForbidden();
         $this->actingAs($user)->postJson('/admin/cleanup')->assertForbidden();
         $this->actingAs($user)->patchJson("/admin/users/{$user->id}/role", ['role' => 'admin'])->assertForbidden();
     }
@@ -47,6 +48,34 @@ class AdminDashboardTest extends TestCase
             ->get('/admin')
             ->assertOk()
             ->assertViewHasAll(['stats', 'recentJobs', 'users', 'settings', 'toolsCatalog', 'sales', 'content', 'mediaItems', 'backups', 'doctor', 'auditLogs', 'adminUser']);
+    }
+
+    public function test_saving_a_header_preserves_hidden_rows_and_does_not_replace_the_footer(): void
+    {
+        $admin = $this->createAdmin();
+        Setting::setMany(['footer_layouts' => [['id' => 'original']]]);
+        $row = [
+            'id' => 'top', 'name' => 'Top Bar', 'visibleDesktop' => false, 'visibleMobile' => true,
+            'background' => '#123456', 'columnKeys' => ['left', 'right'],
+            'columns' => [
+                'left' => [['id' => 'notice', 'type' => 'text', 'settings' => ['content' => 'Welcome']]],
+                'right' => [],
+            ],
+        ];
+        $header = [
+            'id' => 'custom', 'name' => 'Custom header', 'isDefault' => true,
+            'settings' => ['sticky' => true],
+            'devices' => ['desktop' => [$row], 'mobile' => [$row]],
+        ];
+
+        $this->actingAs($admin)->patchJson('/admin/theme-builder/header', ['layouts' => [$header]])
+            ->assertOk()->assertJson(['ok' => true]);
+
+        $this->assertSame([$header], Setting::getValue('header_layouts'));
+        $this->assertSame([['id' => 'original']], Setting::getValue('footer_layouts'));
+        $this->get('/')->assertInertia(fn ($page) => $page
+            ->where('siteSettings.header_layouts.0.devices.desktop.0.visibleDesktop', false)
+            ->where('siteSettings.header_layouts.0.devices.mobile.0.visibleMobile', true));
     }
 
     public function test_admin_can_update_settings(): void

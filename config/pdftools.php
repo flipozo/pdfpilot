@@ -97,6 +97,12 @@ return [
         ],
     ],
 
+    'display_price' => [
+        'monthly' => (int) env('PDFTOOLS_PRO_MONTHLY_CENTS', 900),
+        'yearly' => (int) env('PDFTOOLS_PRO_YEARLY_CENTS', 8400),
+        'currency' => env('PDFTOOLS_PRO_CURRENCY', 'USD'),
+    ],
+
     'stripe' => [
         'prices' => [
             'pro_monthly' => env('STRIPE_PRICE_PRO_MONTHLY'),

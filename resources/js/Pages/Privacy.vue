@@ -1,6 +1,8 @@
 <script setup>
 import { Head } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import { usePlanDetails } from '@/Components/planDetails';
+const { plans } = usePlanDetails();
 </script>
 
 <template>
@@ -12,7 +14,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
             <div class="space-y-4 text-sm leading-relaxed text-neutral-700">
                 <p>
                     <strong>Automatic File Deletion:</strong> Uploaded files and processed results are stored temporarily only to complete your job.
-                    Guest and Free plan files are automatically deleted after <strong>1 hour</strong>. Pro plan files are deleted after <strong>24 hours</strong>.
+                    Files expire after <strong>{{ plans.guest.retention }}</strong> for guests, <strong>{{ plans.free.retention }}</strong> for free accounts, and <strong>{{ plans.pro.retention }}</strong> for Pro accounts.
                 </p>
                 <p>
                     <strong>No Secondary Use:</strong> Your files are never used to train models, never inspected manually, and never shared with third parties.

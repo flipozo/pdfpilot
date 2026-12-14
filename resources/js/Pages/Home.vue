@@ -3,11 +3,13 @@ import { computed, ref } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowRight, CheckCircle2, FileCheck2, Lock, Search, ShieldCheck, Sparkles, Zap } from '@lucide/vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import { usePlanDetails } from '@/Components/planDetails';
 import ToolCard from '@/Components/ToolCard.vue';
 import UpgradeDialog from '@/Components/UpgradeDialog.vue';
 
 const props = defineProps({
     tools: { type: Array, default: () => [] },
+    faqs: { type: Array, default: () => [] },
     categories: { type: Object, default: () => ({}) },
 });
 
@@ -18,10 +20,13 @@ const activeCategory = ref('all');
 const upgradeOpen = ref(false);
 const selectedProTool = ref(null);
 
+const enabledTools = computed(() => props.tools.filter((tool) => tool.enabled));
+const availableCategories = computed(() => Object.fromEntries(Object.entries(props.categories)
+    .filter(([key]) => enabledTools.value.some((tool) => tool.category === key))));
 const filteredTools = computed(() => {
     const q = search.value.trim().toLowerCase();
 
-    return props.tools.filter((tool) => {
+    return enabledTools.value.filter((tool) => {
         const matchesCat = activeCategory.value === 'all' || tool.category === activeCategory.value;
         if (!matchesCat) return false;
         if (!q) return true;
@@ -34,24 +39,11 @@ const handleUpgradeRequired = (tool) => {
     upgradeOpen.value = true;
 };
 
-const faqs = [
-    {
-        q: 'How long are uploaded files kept on PDFPilot?',
-        a: 'Guest and free-account files are automatically deleted 60 minutes after processing. Pro accounts retain output files for 24 hours.',
-    },
-    {
-        q: 'Are PDF passwords stored in the database?',
-        a: 'No. Passwords entered for Protect PDF or Unlock PDF are passed ephemerally to the processor and never written to the database.',
-    },
-    {
-        q: 'Do I need an account to merge, split, or compress PDFs?',
-        a: 'No. All 25 free-tier tools work immediately without signing up, up to 5 jobs per day and 10 MB per file.',
-    },
-];
+const { brand, plans } = usePlanDetails();
 </script>
 
 <template>
-    <Head title="PDFPilot — Online PDF Tools for PDF Lovers" />
+    <Head title="Online PDF Tools" />
 
     <AppLayout>
         <!-- Hero & Flagship Tool Grid -->
@@ -75,10 +67,10 @@ const faqs = [
                             :class="activeCategory === 'all' ? 'bg-[#33333b] text-white border-[#33333b] shadow-xs' : 'bg-white text-[#47474f] border-[#e6e6ee] hover:border-[#33333b] hover:text-[#33333b]'"
                             class="rounded-full border px-4 py-1.5 text-[13px] font-medium transition-colors min-h-[36px]"
                         >
-                            All ({{ tools.length }})
+                            All ({{ enabledTools.length }})
                         </button>
                         <button
-                            v-for="(label, key) in categories"
+                            v-for="(label, key) in availableCategories"
                             :key="key"
                             type="button"
                             @click="activeCategory = key"
@@ -178,7 +170,7 @@ const faqs = [
                     <div class="rounded-lg border border-[#e6e6ee] bg-white p-6 flex items-start gap-4">
                         <ShieldCheck class="w-6 h-6 text-[#16a34a] shrink-0 mt-0.5" />
                         <div>
-                            <h3 class="font-semibold text-[15px] text-[#33333b]">60-Minute Auto-Deletion</h3>
+                            <h3 class="font-semibold text-[15px] text-[#33333b]">Automatic deletion after {{ plans[userPlan].retention }}</h3>
                             <p class="text-[13px] text-[#707078] mt-1 leading-relaxed">
                                 All uploaded inputs and processed outputs are purged automatically after expiration.
                             </p>
@@ -209,16 +201,16 @@ const faqs = [
         <!-- Premium Banner + FAQ -->
         <section class="bg-[#f5f5fa] pb-16">
             <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-                <div class="rounded-lg bg-[#33333b] text-white p-8 sm:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+                <div v-if="userPlan !== 'pro'" class="rounded-lg bg-[#33333b] text-white p-8 sm:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
                     <div class="space-y-3 max-w-xl">
                         <span class="inline-block rounded-full bg-[#e5322d] px-3 py-1 text-xs font-bold uppercase tracking-wider">
-                            PDFPilot Pro
+                            {{ brand }} Pro
                         </span>
                         <h2 class="text-[26px] sm:text-[32px] font-bold tracking-[-0.02em]">
-                            Get more done with PDFPilot Pro
+                            Get more done with {{ brand }} Pro
                         </h2>
                         <p class="text-[15px] text-[#d6d6de] leading-relaxed">
-                            Unlock all {{ tools.length || 41 }} tools, 100 MB file uploads, 300 jobs/day, 24-hour file retention, and an ad-free workspace.
+                            Use {{ plans.pro.tools.length }} tools with uploads up to {{ plans.pro.max_file_size_mb }} MB, {{ plans.pro.jobs_per_day }} jobs per day, and {{ plans.pro.retention }} of file retention.
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3 shrink-0">
@@ -232,19 +224,19 @@ const faqs = [
                     </div>
                 </div>
 
-                <div class="max-w-3xl mx-auto space-y-4">
+                <div v-if="faqs.length" class="max-w-3xl mx-auto space-y-4">
                     <div class="flex items-center justify-between">
                         <h2 class="text-xl font-bold tracking-tight text-[#33333b]">Frequently Asked Questions</h2>
                         <Link href="/faq" class="text-[13px] font-semibold text-[#e5322d] hover:underline">View all FAQs &rarr;</Link>
                     </div>
                     <div class="divide-y divide-[#e6e6ee] rounded-lg border border-[#e6e6ee] bg-white">
-                        <details v-for="item in faqs" :key="item.q" class="p-5 group">
+                        <details v-for="item in faqs" :key="item.id" class="p-5 group">
                             <summary class="font-semibold text-[15px] text-[#33333b] cursor-pointer list-none flex items-center justify-between gap-4">
-                                <span>{{ item.q }}</span>
+                                <span>{{ item.question }}</span>
                                 <span class="text-[#707078] text-lg leading-none group-open:rotate-45 transition-transform">+</span>
                             </summary>
                             <p class="mt-2.5 text-[13px] text-[#707078] leading-relaxed">
-                                {{ item.a }}
+                                {{ item.answer }}
                             </p>
                         </details>
                     </div>
@@ -254,7 +246,7 @@ const faqs = [
 
         <UpgradeDialog
             v-model:open="upgradeOpen"
-            :title="selectedProTool ? `${selectedProTool.name} is a Pro tool` : 'Upgrade to PDFPilot Pro'"
+            :title="selectedProTool ? `${selectedProTool.name} is a Pro tool` : 'Upgrade to ' + brand + ' Pro'"
         />
     </AppLayout>
 </template>

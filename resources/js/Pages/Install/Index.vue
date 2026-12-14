@@ -92,14 +92,14 @@ const runInstall = async () => {
 </script>
 
 <template>
-    <Head title="Install PDFTools" />
+    <Head :title="'Install ' + form.app_name" />
 
     <div class="min-h-screen bg-neutral-50 text-neutral-900 py-10 px-4">
         <div class="max-w-2xl mx-auto space-y-6">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
                     <FileText class="w-6 h-6 text-blue-600" />
-                    <span class="text-xl font-bold tracking-tight">PDFTools Installer</span>
+                    <span class="text-xl font-bold tracking-tight">{{ form.app_name }} Installer</span>
                 </div>
                 <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
                     Step {{ step }} of 4
@@ -327,7 +327,7 @@ const runInstall = async () => {
                         class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-2"
                     >
                         <Loader2 v-if="installing" class="w-4 h-4 animate-spin" />
-                        <span>{{ installing ? 'Installing...' : 'Install PDFTools' }}</span>
+                        <span>{{ installing ? 'Installing...' : 'Install ' + form.app_name }}</span>
                     </button>
                 </div>
             </div>
@@ -335,7 +335,7 @@ const runInstall = async () => {
             <!-- Step 4: Complete -->
             <div v-if="step === 4" class="rounded-2xl border border-emerald-200 bg-white p-8 text-center space-y-4">
                 <CheckCircle2 class="w-12 h-12 text-emerald-600 mx-auto" />
-                <h1 class="text-2xl font-bold">PDFTools is installed!</h1>
+                <h1 class="text-2xl font-bold">{{ form.app_name }} is installed!</h1>
                 <p class="text-sm text-neutral-600">
                     Your environment, database migrations, and admin account are ready. The installer is now locked.
                 </p>

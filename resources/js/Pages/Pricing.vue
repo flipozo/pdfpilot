@@ -2,11 +2,19 @@
 import { computed, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { SwitchRoot, SwitchThumb } from 'reka-ui';
-import { Check, Minus } from '@lucide/vue';
+import { Check } from '@lucide/vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
-const props = defineProps({
-    plans: { type: Object, required: true },
+import { usePlanDetails } from '@/Components/planDetails';
+
+const { plans } = usePlanDetails();
+const props = defineProps({ displayPrice: { type: Object, required: true } });
+const money = (cents) => new Intl.NumberFormat(undefined, {
+    style: 'currency', currency: props.displayPrice.currency, minimumFractionDigits: 0,
+}).format(cents / 100);
+const discount = computed(() => {
+    const annual = props.displayPrice.monthly * 12;
+    return annual > 0 ? Math.round(100 * (1 - props.displayPrice.yearly / annual)) : 0;
 });
 
 const page = usePage();
@@ -24,13 +32,15 @@ const upgrade = () => {
 };
 
 const comparisonRows = computed(() => [
-    { feature: 'Available Tools', guest: '25 Free tools', free: '25 Free tools', pro: 'All 41 tools' },
-    { feature: 'Jobs per Day', guest: `${props.plans.guest?.jobs_per_day ?? 5}`, free: `${props.plans.free?.jobs_per_day ?? 20}`, pro: `${props.plans.pro?.jobs_per_day ?? 300}` },
-    { feature: 'Max File Size', guest: `${props.plans.guest?.max_file_size_mb ?? 10} MB`, free: `${props.plans.free?.max_file_size_mb ?? 25} MB`, pro: `${props.plans.pro?.max_file_size_mb ?? 100} MB` },
-    { feature: 'File Retention', guest: '1 hour', free: '1 hour', pro: '24 hours' },
-    { feature: 'OCR & Office Conversions', guest: false, free: false, pro: true },
-    { feature: 'Priority Processing Queue', guest: false, free: false, pro: true },
-]);
+    ['Available Tools', (plan) => plan.tools.length],
+    ['Jobs per Day', (plan) => plan.jobs_per_day],
+    ['Max File Size', (plan) => plan.max_file_size_mb + ' MB'],
+    ['File Retention', (plan) => plan.retention],
+    ['Concurrent Jobs', (plan) => plan.concurrent_jobs],
+    ['Files per Job', (plan) => plan.max_files_per_job],
+].map(([feature, value]) => ({
+    feature, guest: value(plans.value.guest), free: value(plans.value.free), pro: value(plans.value.pro),
+})));
 </script>
 
 <template>
@@ -40,7 +50,7 @@ const comparisonRows = computed(() => [
         <section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-12">
             <div class="text-center max-w-2xl mx-auto space-y-4">
                 <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950">Simple, transparent pricing</h1>
-                <p class="text-slate-600">Start free without an account, or upgrade to Pro for all 41 tools and 100 MB uploads.</p>
+                <p class="text-slate-600">Start free without an account, or upgrade to Pro for {{ plans.pro.tools.length }} tools and {{ plans.pro.max_file_size_mb }} MB uploads.</p>
 
                 <div class="inline-flex items-center gap-3 pt-2 bg-white border border-slate-200 rounded-lg px-4 py-2">
                     <span :class="!yearly ? 'font-semibold text-slate-900' : 'text-slate-500'" class="text-sm">Monthly</span>
@@ -52,7 +62,7 @@ const comparisonRows = computed(() => [
                         <SwitchThumb class="block w-5 h-5 bg-white rounded-full shadow translate-x-0.5 data-[state=checked]:translate-x-5.5 transition-transform" />
                     </SwitchRoot>
                     <span :class="yearly ? 'font-semibold text-slate-900' : 'text-slate-500'" class="text-sm">
-                        Yearly <span class="text-emerald-600 font-semibold">(Save 20%)</span>
+                        Yearly <span v-if="discount > 0" class="text-emerald-600 font-semibold">(Save {{ discount }}%)</span>
                     </span>
                 </div>
             </div>
@@ -61,14 +71,14 @@ const comparisonRows = computed(() => [
                 <div class="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
                     <div>
                         <h2 class="text-lg font-semibold text-slate-900">Guest</h2>
-                        <p class="text-3xl font-bold mt-2 pp-tabular text-slate-950">$0</p>
+                        <p class="text-3xl font-bold mt-2 pp-tabular text-slate-950">{{ money(0) }}</p>
                         <p class="text-xs text-slate-500 mt-1">No account required</p>
                     </div>
                     <ul class="space-y-2.5 text-sm text-slate-600">
-                        <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> 25 Free tools</li>
-                        <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.guest?.jobs_per_day ?? 5 }} jobs / day</li>
-                        <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.guest?.max_file_size_mb ?? 10 }} MB max file size</li>
-                        <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> 1 hour file retention</li>
+                        <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.guest.tools.length }} tools</li>
+                        <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.guest.jobs_per_day }} jobs / day</li>
+                        <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.guest.max_file_size_mb }} MB max file size</li>
+                        <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.guest.retention }} of file retention</li>
                     </ul>
                 </div>
 
@@ -76,14 +86,14 @@ const comparisonRows = computed(() => [
                     <div class="space-y-5">
                         <div>
                             <h2 class="text-lg font-semibold text-slate-900">Free Account</h2>
-                            <p class="text-3xl font-bold mt-2 pp-tabular text-slate-950">$0</p>
+                            <p class="text-3xl font-bold mt-2 pp-tabular text-slate-950">{{ money(0) }}</p>
                             <p class="text-xs text-slate-500 mt-1">Free registration</p>
                         </div>
                         <ul class="space-y-2.5 text-sm text-slate-600">
-                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> 25 Free tools</li>
-                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.free?.jobs_per_day ?? 20 }} jobs / day</li>
-                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.free?.max_file_size_mb ?? 25 }} MB max file size</li>
-                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> 1 hour file retention</li>
+                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.free.tools.length }} tools</li>
+                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.free.jobs_per_day }} jobs / day</li>
+                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.free.max_file_size_mb }} MB max file size</li>
+                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-emerald-600 shrink-0" /> {{ plans.free.retention }} of file retention</li>
                         </ul>
                     </div>
                     <Link
@@ -103,20 +113,21 @@ const comparisonRows = computed(() => [
                         <div>
                             <h2 class="text-lg font-semibold text-[#0f62fe]">Pro</h2>
                             <p class="text-3xl font-bold mt-2 pp-tabular text-slate-950">
-                                {{ yearly ? '$7' : '$9' }}<span class="text-sm font-normal text-slate-500">/mo</span>
+                                {{ money(yearly ? displayPrice.yearly / 12 : displayPrice.monthly) }}<span class="text-sm font-normal text-slate-500">/mo</span>
                             </p>
-                            <p class="text-xs text-slate-500 mt-1">{{ yearly ? 'Billed $84 yearly' : 'Billed monthly' }}</p>
+                            <p class="text-xs text-slate-500 mt-1">{{ yearly ? 'Billed ' + money(displayPrice.yearly) + ' yearly' : 'Billed monthly' }}</p>
                         </div>
                         <ul class="space-y-2.5 text-sm text-slate-700">
-                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-[#0f62fe] shrink-0" /> All 41 PDF &amp; image tools</li>
-                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-[#0f62fe] shrink-0" /> {{ plans.pro?.jobs_per_day ?? 300 }} jobs / day</li>
-                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-[#0f62fe] shrink-0" /> {{ plans.pro?.max_file_size_mb ?? 100 }} MB max file size</li>
-                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-[#0f62fe] shrink-0" /> 24 hour file retention</li>
+                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-[#0f62fe] shrink-0" /> {{ plans.pro.tools.length }} PDF &amp; image tools</li>
+                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-[#0f62fe] shrink-0" /> {{ plans.pro.jobs_per_day }} jobs / day</li>
+                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-[#0f62fe] shrink-0" /> {{ plans.pro.max_file_size_mb }} MB max file size</li>
+                            <li class="flex items-center gap-2"><Check class="w-4 h-4 text-[#0f62fe] shrink-0" /> {{ plans.pro.retention }} of file retention</li>
                             <li class="flex items-center gap-2"><Check class="w-4 h-4 text-[#0f62fe] shrink-0" /> Priority processing queue</li>
                         </ul>
                     </div>
                     <button
                         type="button"
+                        :disabled="user?.plan === 'pro'"
                         @click="upgrade"
                         class="pp-btn w-full rounded-lg bg-[#0f62fe] py-2.5 text-sm font-semibold text-white hover:bg-[#0353e9]"
                     >
@@ -143,20 +154,9 @@ const comparisonRows = computed(() => [
                         <tbody class="divide-y divide-slate-200">
                             <tr v-for="row in comparisonRows" :key="row.feature">
                                 <td class="py-3.5 px-6 font-medium text-slate-900">{{ row.feature }}</td>
-                                <td class="py-3.5 px-6 text-slate-600 pp-tabular">
-                                    <Check v-if="row.guest === true" class="w-4 h-4 text-emerald-600" />
-                                    <Minus v-else-if="row.guest === false" class="w-4 h-4 text-slate-300" />
-                                    <span v-else>{{ row.guest }}</span>
-                                </td>
-                                <td class="py-3.5 px-6 text-slate-600 pp-tabular">
-                                    <Check v-if="row.free === true" class="w-4 h-4 text-emerald-600" />
-                                    <Minus v-else-if="row.free === false" class="w-4 h-4 text-slate-300" />
-                                    <span v-else>{{ row.free }}</span>
-                                </td>
-                                <td class="py-3.5 px-6 font-medium text-slate-900 pp-tabular">
-                                    <Check v-if="row.pro === true" class="w-4 h-4 text-[#0f62fe]" />
-                                    <Minus v-else-if="row.pro === false" class="w-4 h-4 text-slate-300" />
-                                    <span v-else>{{ row.pro }}</span>
+                                <td v-for="tier in ['guest', 'free', 'pro']" :key="tier" class="py-3.5 px-6 pp-tabular"
+                                    :class="tier === 'pro' ? 'font-medium text-[#0f62fe]' : 'text-slate-600'">
+                                    {{ row[tier] }}
                                 </td>
                             </tr>
                         </tbody>

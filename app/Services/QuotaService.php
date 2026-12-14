@@ -31,7 +31,7 @@ class QuotaService
                 'allowed' => false,
                 'status' => 403,
                 'reason' => 'upgrade_required',
-                'message' => 'This tool requires a Pro plan. Upgrade to unlock all 41 tools.',
+                'message' => 'This tool requires a Pro plan.',
                 'plan' => $plan,
                 'limits' => $limits,
             ];

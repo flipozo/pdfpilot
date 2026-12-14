@@ -88,7 +88,7 @@ const dailyPercent = computed(() => {
                     </Link>
                 </div>
                 <div v-if="recentJobs.length === 0" class="p-8 text-center space-y-3">
-                    <p class="text-sm text-slate-500">No jobs processed in the last 24 hours.</p>
+                    <p class="text-sm text-slate-500">No recent jobs.</p>
                     <Link href="/tools/merge-pdf" class="pp-btn inline-flex items-center gap-1.5 rounded-lg bg-[#0f62fe] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0353e9]">
                         Start with Merge PDF
                     </Link>

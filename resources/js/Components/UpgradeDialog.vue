@@ -11,12 +11,15 @@ import {
 } from 'reka-ui';
 import { Crown, X } from '@lucide/vue';
 
+import { usePlanDetails } from './planDetails';
+
+const { plans, brand } = usePlanDetails();
 defineProps({
     open: { type: Boolean, default: false },
-    title: { type: String, default: 'Upgrade to PDFTools Pro' },
+    title: { type: String, default: '' },
     message: {
         type: String,
-        default: 'Unlock all 41 PDF and image tools, 100 MB file uploads, priority processing, and 24-hour file retention.',
+        default: 'Upgrade for higher processing limits and longer file retention.',
     },
 });
 
@@ -36,7 +39,7 @@ const emit = defineEmits(['update:open']);
                             <Crown class="w-5 h-5" />
                         </div>
                         <DialogTitle class="text-lg font-semibold text-neutral-900">
-                            {{ title }}
+                            {{ title || 'Upgrade to ' + brand + ' Pro' }}
                         </DialogTitle>
                     </div>
                     <DialogClose
@@ -52,9 +55,9 @@ const emit = defineEmits(['update:open']);
                 </DialogDescription>
 
                 <ul class="mt-4 space-y-2 text-sm text-neutral-700">
-                    <li>• All 41 PDF &amp; image tools (OCR, Office, Edit, Redact, Compare)</li>
-                    <li>• Up to 100 MB per file &amp; 30 files per job</li>
-                    <li>• Priority queue &amp; 24-hour download retention</li>
+                    <li>• {{ plans.pro.tools.length }} PDF and image tools</li>
+                    <li>• Up to {{ plans.pro.max_file_size_mb }} MB per file and {{ plans.pro.max_files_per_job }} files per job</li>
+                    <li>• {{ plans.pro.jobs_per_day }} jobs per day and {{ plans.pro.retention }} of download retention</li>
                 </ul>
 
                 <div class="mt-6 flex items-center justify-end gap-3">

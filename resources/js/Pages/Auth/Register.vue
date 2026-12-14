@@ -25,7 +25,7 @@ const form = useForm({
             <form @submit.prevent="form.post('/register')" class="rounded-2xl border border-slate-200 bg-white p-7 space-y-4 shadow-xs">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-slate-950">Create account</h1>
-                    <p class="text-sm text-slate-500 mt-1">Free accounts include 20 jobs/day and 25 MB uploads.</p>
+                    <p class="text-sm text-slate-500 mt-1">Free accounts include {{ $page.props.siteSettings.plans.free.jobs_per_day }} jobs/day and {{ $page.props.siteSettings.plans.free.max_file_size_mb }} MB uploads.</p>
                 </div>
 
                 <div>
