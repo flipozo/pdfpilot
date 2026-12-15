@@ -94,3 +94,30 @@ test('PDF.js independently renders edited and protected output and extracts labe
     const jpg=new Blob([canvas.toBuffer('image/jpeg')]);
     assert.equal((await read(await run('jpg-to-pdf',{page_size:'letter'},[jpg]))).getPageCount(),1);
 });
+
+test('Edit text rewrites only the selected occurrence and preserves the original font', async () => {
+    const source = await PDFDocument.create();
+    const page = source.addPage();
+    page.drawText('Duplicate', { x: 40, y: 700 });
+    page.drawText('Duplicate', { x: 40, y: 600 });
+    const original = new Blob([await source.save()]);
+    const inspect = async input => (await operate({
+        slug: 'inspect-text', files: [input], options: { page: 1 },
+    })).runs;
+    const runs = await inspect(original);
+    assert.equal(runs.length, 2);
+    const edit = { ...runs[1], value: 'New (text) & more' };
+    const modify = value => operate({
+        slug: 'edit-pdf', files: [original], edits: [value], layers: [],
+    });
+    const { blob } = await modify(edit);
+    const updated = await inspect(blob);
+    assert.deepEqual(updated.map(run => run.original), ['Duplicate', edit.value]);
+    assert.equal(updated[1].font, runs[1].font);
+    assert.equal(updated[1].y, 600);
+    assert.equal((await inspect(original))[1].original, 'Duplicate');
+    await assert.rejects(modify({ ...edit, original: 'Mismatched' }));
+    await assert.rejects(modify({ ...edit, value: '漢字' }));
+    assert.equal((await read(await run('append-pages', {}, [blob]))).getPageCount(), 2);
+    assert.equal((await read(await run('append-pages', {}, [blob, file]))).getPageCount(), 4);
+});

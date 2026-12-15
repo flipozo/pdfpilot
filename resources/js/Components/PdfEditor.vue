@@ -1,12 +1,14 @@
 <script setup>
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
-import { MousePointer2, Type, Highlighter, Square, Eraser, Pencil, ImagePlus, Signature, Undo2, Redo2, Trash2, Minus, Plus, ChevronLeft, ChevronRight, Download, X, StickyNote, Stamp } from '@lucide/vue';
-import { authorizeExport, canvasBlob, friendlyError, validateFiles } from '../composables/pdfFiles.js';
+import { TextCursorInput, Info, FilePlus, ArrowRight, ZoomIn, ZoomOut, MousePointer2, Type, Highlighter, Square, Eraser, Pencil, ImagePlus, Signature, Undo2, Redo2, Trash2, Minus, Plus, X, StickyNote, Stamp } from '@lucide/vue';
+import PdfThumbnail from './PdfThumbnail.vue';
+import { FileError, authorizeExport, canvasBlob, friendlyError, validateFiles } from '../composables/pdfFiles.js';
 
 const props = defineProps({ file: { type: File, required: true }, locked: Boolean, maxMb: Number });
 const emit = defineEmits(['upgrade-required', 'close']);
 const tools = [
-    ['Select', MousePointer2, 'Drag an annotation to move it. Use the size control to resize it.'],
+    ['Select', MousePointer2, 'Choose a tool above, then click on the page. Use Edit text to change existing words or Text to add new ones.'],
+    ['Edit text', TextCursorInput, 'Click a highlighted line to edit it. Press Enter to apply or Escape to cancel.'],
     ['Text', Type, 'Enter your text, then click on the page to place it.'],
     ['Image', ImagePlus, 'Choose a PNG or JPEG, then click the page to place it.'],
     ['Signature', Signature, 'Sign on the page with your mouse, pen or finger.'],
@@ -17,7 +19,7 @@ const tools = [
     ['Note', StickyNote, 'Enter a note and click the page to place it.'],
     ['Whiteout', Eraser, 'Drag to cover content with a white rectangle.'],
 ];
-const mode = ref('Text');
+const mode = ref('Select');
 const color = ref('#242436');
 const size = ref(16);
 const text = ref('');
@@ -45,29 +47,186 @@ const status = ref('');
 let controller;
 let gesture, loadingTask, renderTask, serial = 0;
 
+const documentFile = shallowRef(props.file);
+const changed = computed(() => marks.value.length || documentFile.value !== props.file);
+const targets = shallowRef([]);
+const editing = shallowRef(null);
+const replacement = ref('');
+const replacementInput = ref(null);
+const fallbackFont = ref('sans-serif');
+const textChanges = shallowRef([]);
+const pageChanges = computed(() => textChanges.value.filter(change => change.page === page.value));
+const addInput = ref(null);
+const stage = ref(null);
+const isEditingText = computed(() => mode.value === 'Edit text');
+const normalized = value => value.trim().replace(/\s+/g,' ');
+const visual = computed(() => !editing.value?.run || /[^\x20-\x7e\xa0-\xff]/.test(replacement.value));
+
+async function runJob(job) {
+    const { runPdf } = await import('../composables/runPdf.js');
+    controller = new AbortController();
+    return runPdf({files:[documentFile.value], ...job},controller.signal,()=>{});
+}
+
+async function findText() {
+    busy.value = true;
+    targets.value = [];
+    try {
+        const current = await pdf.value.getPage(page.value);
+        const view = current.getViewport({scale:1});
+        const content = await current.getTextContent({disableNormalization:true});
+        const {runs} = await runJob({slug:'inspect-text',options:{page:page.value}}).catch(()=>({runs:[]}));
+        const positions = new Map();
+        for (const run of runs) {
+            const key = run.x.toFixed(2)+'/'+run.y.toFixed(2);
+            positions.set(key,positions.has(key) ? null : run);
+        }
+        const found = [];
+        for (const item of content.items) {
+            if (!item.str?.trim() || !item.width || !item.height) continue;
+            const [a,b,c,d,x,y] = item.transform;
+            if (Math.abs(b)>0.01 || Math.abs(c)>0.01 || a<=0 || d<=0 || view.rotation) continue;
+            const candidate = positions.get(x.toFixed(2)+'/'+y.toFixed(2));
+            const run = candidate && normalized(candidate.original) === normalized(item.str) &&
+                Math.abs(candidate.size-d)<0.05 ? candidate : null;
+            const ascent = content.styles[item.fontName]?.ascent || 0.82;
+            const [left,top] = view.convertToViewportPoint(x,y+ascent*d);
+            const w = item.width * view.scale / view.width;
+            const h = d * view.scale / view.height;
+            found.push({run, original:run?.original ?? item.str, x:left/view.width,y:top/view.height,w,h,ascent,
+                style:{left:left/view.width*100+'%',top:top/view.height*100+'%',width:w*100+'%',height:h*100+'%'}});
+        }
+        targets.value = found;
+        if (!found.length) error.value = 'No horizontal text detected. Use Text to add a label or Whiteout for a visual correction.';
+    } catch (err) { error.value = friendlyError(err); }
+    finally { busy.value = false; }
+}
+
+async function beginEdit(target) {
+    if (busy.value || editing.value) return;
+    error.value = '';
+    editing.value = target;
+    replacement.value = target.original;
+    fallbackFont.value = target.run?.font.startsWith('Times') ? 'serif' : 'sans-serif';
+    await nextTick();
+    replacementInput.value?.focus();
+    replacementInput.value?.select();
+}
+
+async function switchDocument(file, number) {
+    const {openPdf} = await import('../composables/pdfRender.js');
+    const task = openPdf(await file.arrayBuffer());
+    const previous = loadingTask;
+    try {
+        const next = await task.promise;
+        if (disposed) return task.destroy();
+        loadingTask = task;
+        pdf.value = next;
+        documentFile.value = file;
+        page.value = Math.min(number,next.numPages);
+        await nextTick();
+        await renderPage();
+        await previous.destroy();
+    } catch (err) {
+        if (loadingTask === task) emit('close','Could not render the updated document.');
+        await task.destroy();
+        throw err;
+    }
+}
+
+async function applyEdit() {
+    const target = editing.value;
+    if (!target || busy.value) return;
+    if (replacement.value === target.original) { editing.value = null; return; }
+    busy.value = true;
+    error.value = '';
+    try {
+        if (visual.value) {
+            const {width,height} = overlay.value;
+            remember();
+            marks.value.push({id:++serial,kind:'Correction',page:page.value,label:replacement.value,family:fallbackFont.value,
+                x:target.x*width,y:target.y*height,w:target.w*width,h:target.h*height,ascent:target.ascent,scale:1});
+            repaint();
+        } else {
+            const {id,original,page:number} = target.run;
+            const output = await runJob({slug:'edit-pdf',layers:[],edits:[{id,original,page:number,value:replacement.value}]});
+            remember();
+            await switchDocument(output.blob,page.value);
+            const change = {page:number,x:target.run.x,y:target.run.y,value:replacement.value};
+            textChanges.value = [...textChanges.value.filter(entry =>
+                entry.page !== number || entry.x !== change.x || entry.y !== change.y),change];
+        }
+        editing.value = null;
+        await choose('Select');
+    } catch (err) { error.value = friendlyError(err); }
+    finally { busy.value = false; }
+}
+
+async function append(files = []) {
+    if (busy.value || editing.value) return;
+    busy.value = true;
+    error.value = '';
+    try {
+        await validateFiles(files,['application/pdf'],props.maxMb);
+        const inputs = [documentFile.value,...files];
+        if (inputs.reduce((sum,f)=>sum+f.size,0)>160*1048576) throw new FileError('Choose a smaller batch of PDFs.');
+        const output = await runJob({slug:'append-pages',files:inputs});
+        remember();
+        mode.value = 'Select';
+        await switchDocument(output.blob,pdf.value.numPages+1);
+        if (stage.value) stage.value.scrollTop = 0;
+    } catch (err) { error.value = friendlyError(err); }
+    finally { busy.value = false; }
+}
+
+function closeFile() {
+    if (!(changed.value || editing.value) || window.confirm('Close this PDF and discard your unsaved edits?')) emit('close');
+}
+
 function snapshot() {
-    return marks.value.map(m => ({ ...m, points: m.points?.map(p => ({...p})) }));
+    return { file:documentFile.value, changes:textChanges.value, number:page.value, marks:marks.value.map(m => ({ ...m, points: m.points?.map(p => ({...p})) })) };
 }
 function remember() {
     undo.value = [...undo.value.slice(-39), snapshot()];
+    const files = new Set();
+    let bytes = 0;
+    for (let i=undo.value.length-1;i>=0;i--) {
+        const file = undo.value[i].file;
+        if (!files.has(file)) bytes += file.size;
+        files.add(file);
+        if (bytes > 96000000 && i < undo.value.length-1) { undo.value.splice(0,i+1); break; }
+    }
     redo.value = [];
 }
-function restore(from, to) {
-    if (!from.length) return;
-    to.push(snapshot());
-    marks.value = from.pop();
-    selected.value = null;
+async function restore(from, to) {
+    if (!from.length || busy.value || editing.value) return;
+    const state = from[from.length-1];
+    const previous = snapshot();
+    busy.value = true;
+    try {
+        mode.value = 'Select';
+        if (state.file !== documentFile.value) await switchDocument(state.file,state.number);
+        else if (state.number !== page.value) await changePage(state.number-page.value);
+        to.push(previous);
+        textChanges.value = state.changes;
+        marks.value = from.pop().marks;
+        selected.value = null;
+        repaint();
+    } catch (err) { error.value = friendlyError(err); }
+    finally { busy.value = false; }
 }
 function remove() {
-    if (!active.value) return;
+    if (!active.value || busy.value || editing.value) return;
     remember();
     marks.value = marks.value.filter(m => m.id !== selected.value);
     selected.value = null;
 }
-function choose(kind) {
+async function choose(kind) {
+    if (editing.value) return;
     mode.value = kind;
     selected.value = null;
     error.value = '';
+    if (kind === 'Edit text') return findText();
     if (kind === 'Highlight') color.value = '#ffcf29';
     if (kind === 'Image' && pdf.value) imageInput.value.click();
 }
@@ -113,8 +272,11 @@ async function renderPage() {
     busy.value = false;
 }
 async function changePage(delta) {
+    if (busy.value || editing.value || !delta) return;
+    error.value = '';
     page.value += delta;
-    try { await renderPage(); }
+    if (stage.value) stage.value.scrollTop = 0;
+    try { await renderPage(); if (isEditingText.value) await findText(); }
     catch { if (!disposed) emit('close', 'Unable to render this page.'); }
 }
 onBeforeUnmount(() => {
@@ -155,7 +317,13 @@ function paint(canvas, list, preview = false) {
         ctx.fillStyle = ctx.strokeStyle = m.color;
         ctx.lineWidth = m.weight;
         ctx.lineJoin = ctx.lineCap = 'round';
-        if (m.image) ctx.drawImage(m.image,0,0,m.w,m.h);
+        if (m.kind === 'Correction') {
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0,0,m.w,m.h);
+            ctx.fillStyle = '#111';
+            ctx.font = m.h+'px '+m.family;
+            ctx.fillText(m.label,0,m.ascent*m.h);
+        } else if (m.image) ctx.drawImage(m.image,0,0,m.w,m.h);
         else if (m.points) {
             ctx.beginPath();
             for (const p of m.points) ctx.lineTo(p.x,p.y);
@@ -205,7 +373,7 @@ function position(e) {
     return { x: (e.clientX-rect.left)*canvas.width/rect.width, y:(e.clientY-rect.top)*canvas.height/rect.height };
 }
 function start(e) {
-    if (busy.value || e.button !== 0 || gesture) return;
+    if (isEditingText.value || busy.value || e.button !== 0 || gesture) return;
     error.value = '';
     const p = position(e);
     const kind = mode.value;
@@ -296,7 +464,7 @@ async function save() {
             canvas.width = canvas.height = 0;
         }
         status.value = 'Saving…';
-        const output = await runPdf({slug:'edit-pdf',files:[props.file],layers},signal,
+        const output = !layers.length ? {blob:documentFile.value} : await runPdf({slug:'edit-pdf',files:[documentFile.value],layers},signal,
             (done,total)=>{ status.value = 'Saving ' + done + ' / ' + total; });
         signal.throwIfAborted();
         await authorizeExport('edit-pdf');
@@ -319,95 +487,177 @@ async function save() {
 </script>
 
 <template>
-    <p v-if="!ready" role="status" class="text-sm text-slate-600">Opening PDF…</p>
-    <div v-show="ready" class="editor overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"
-        @keydown.delete="!['INPUT','TEXTAREA'].includes($event.target.tagName) && remove()">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-sm">
-            <span class="flex min-w-0 items-center gap-2 font-semibold">
-                <Pencil class="size-5 text-orange-600" />
-                <span class="truncate">{{ file.name }}</span>
-            </span>
-            <button :disabled="busy" @click="emit('close')"><X /> Close file</button>
-        </div>
-        <template v-if="ready">
-        <div class="flex gap-1 overflow-x-auto px-3 py-2" role="toolbar" aria-label="Annotation tools">
-            <button v-for="[name, icon] in tools" :key="name" class="min-w-16 flex-1 flex-col gap-1 py-2"
-                :aria-pressed="mode === name" :disabled="busy" @click="choose(name)">
+    <div v-if="!ready" class="grid h-dvh place-items-center" role="status">Opening PDF…</div>
+    <main v-show="ready" class="editor" @keydown.delete="!['INPUT','TEXTAREA'].includes($event.target.tagName) && remove()">
+        <header class="flex items-center gap-2 border-b px-3 py-2 sm:gap-4 sm:px-6">
+            <button aria-label="Close file" :disabled="busy" @click="closeFile"><X /></button>
+            <div class="min-w-0 flex-1">
+                <h1 class="font-semibold text-slate-950">Edit PDF</h1>
+                <p class="truncate text-xs">{{ file.name }}</p>
+            </div>
+            <div class="pill">
+                <button aria-label="Undo" :disabled="!undo.length || busy || !!editing" @click="restore(undo,redo)"><Undo2 /></button>
+                <button aria-label="Redo" :disabled="!redo.length || busy || !!editing" @click="restore(redo,undo)"><Redo2 /></button>
+            </div>
+            <div class="pill">
+                <button aria-label="Zoom out" :disabled="zoom <= 50" @click="zoom -= 25"><ZoomOut /></button>
+                <span class="min-w-10 text-center text-sm">{{ zoom }}%</span>
+                <button aria-label="Zoom in" :disabled="zoom >= 250" @click="zoom += 25"><ZoomIn /></button>
+            </div>
+        </header>
+        <nav class="tools" role="toolbar" aria-label="PDF tools">
+            <button v-for="[name, icon] in tools" :key="name" :aria-pressed="mode === name"
+                :disabled="busy || !!editing" @click="choose(name)">
                 <component :is="icon" />{{ name }}
             </button>
             <input ref="imageInput" type="file" hidden accept="image/jpeg,image/png" @change="addImage" />
-        </div>
-        <div class="flex flex-wrap items-center gap-2 border-y border-slate-200 px-4 py-2 text-xs">
-            <template v-if="mode !== 'Select'">
-                <input v-if="hasText(mode)" v-model="text" maxlength="300" :placeholder="'Enter ' + mode.toLowerCase()" class="min-w-0 rounded-lg border border-slate-300 p-2" />
-                <template v-if="!['Whiteout','Image'].includes(mode)">
-                    <button v-for="shade in colors" :key="shade" :aria-label="'Color ' + shade" class="swatch" :class="shade === color && 'ring-2 ring-slate-400 ring-offset-2'"
-                        :style="{backgroundColor:shade}" @click="color = shade" />
-                    <input v-model="color" type="color" aria-label="Custom color" class="size-7" />
-                </template>
-                <label v-if="hasText(mode) || ['Signature','Draw','Box'].includes(mode)" class="flex items-center gap-2">
-                    {{ hasText(mode) ? 'Text size' : 'Stroke' }} <input v-model.number="size" type="range" min="6" max="64" class="w-24 accent-red-600" />{{ size }}
-                </label>
-            </template>
-            <template v-else-if="active">
-                <input v-if="hasText(active.kind)" v-model="active.label" aria-label="Edit annotation" class="rounded-lg border p-2" @focus="remember" />
-                <label>Size <input v-model.number="active.scale" type="range" min="0.1" max="4" step="0.05" @pointerdown="remember" @keydown="remember" /></label>
-            </template>
-            <div class="ml-auto flex gap-1">
-                <button :disabled="!undo.length || busy" @click="restore(undo,redo)"><Undo2 /> Undo</button>
-                <button :disabled="!redo.length || busy" @click="restore(redo,undo)"><Redo2 /> Redo</button>
-                <button :disabled="!active || busy" @click="remove"><Trash2 /> Delete</button>
-            </div>
-        </div>
-        </template>
-        <p v-if="error" class="bg-red-50 p-3 text-sm text-red-700" role="alert">{{ error }}</p>
-        <div class="grid" :class="ready && 'lg:grid-cols-[minmax(0,1fr)_260px]'">
-            <div class="min-w-0 bg-[#eeeef3]">
-                <template v-if="pdf">
-                    <div class="flex items-center justify-center gap-2 p-2 text-xs">
-                        <button aria-label="Previous page" :disabled="busy || page === 1" @click="changePage(-1)"><ChevronLeft /></button>
-                        Page {{ page }} of {{ pdf.numPages }}
-                        <button aria-label="Next page" :disabled="busy || page === pdf.numPages" @click="changePage(1)"><ChevronRight /></button>
-                        <button aria-label="Zoom out" :disabled="zoom <= 50" @click="zoom -= 25"><Minus /></button>
-                        {{ zoom }}%
-                        <button aria-label="Zoom in" :disabled="zoom >= 250" @click="zoom += 25"><Plus /></button>
+        </nav>
+        <p v-if="error" role="alert" class="bg-red-50 px-4 py-2 text-sm text-red-700">{{ error }}</p>
+        <div v-if="pdf" class="workspace">
+            <nav aria-label="Pages" class="pages">
+                <button v-for="n in pdf.numPages" :key="n" class="thumb" :aria-current="n === page ? 'page' : undefined"
+                    :disabled="busy || !!editing" @click="changePage(n-page)">
+                    <PdfThumbnail :pdf="pdf" :number="n" />
+                    <span>{{ n }}</span>
+                </button>
+                <button class="append" :disabled="busy || !!editing" @click="append()"><Plus /> Blank page</button>
+                <button class="append" :disabled="busy || !!editing" @click="addInput.click()"><FilePlus /> Add files</button>
+                <input ref="addInput" hidden type="file" multiple accept="application/pdf"
+                    @change="$event.target.files.length && append(Array.from($event.target.files)); $event.target.value = ''" />
+            </nav>
+            <div ref="stage" class="stage">
+                <div class="paper" :style="{width:zoom+'%'}">
+                    <canvas ref="base" class="block w-full" />
+                    <canvas ref="overlay" class="absolute inset-0 w-full" :class="mode === 'Select' ? 'cursor-move' : 'touch-none cursor-crosshair'"
+                        @pointerdown="start" @pointermove="move" @pointerup="finish" @pointercancel="finish" @lostpointercapture="finish" />
+                    <div v-if="isEditingText" class="absolute inset-0">
+                        <button v-for="(target,index) in targets" :key="index" :style="target.style"
+                            class="target" :aria-label="'Edit '+target.original" :aria-pressed="editing === target"
+                            :disabled="busy || !!editing" @click="beginEdit(target)" />
                     </div>
-                    <div class="max-h-[72vh] overflow-auto px-4 pb-5">
-                        <div class="relative mx-auto bg-white shadow-md" :style="{width: zoom+'%'}">
-                            <canvas ref="base" class="block w-full" />
-                            <canvas ref="overlay" class="absolute inset-0 w-full touch-none" :class="mode === 'Select' ? 'cursor-move' : 'cursor-crosshair'"
-                                @pointerdown="start" @pointermove="move" @pointerup="finish" @pointercancel="finish" @lostpointercapture="finish" />
+                </div>
+            </div>
+            <aside class="panel">
+                <div class="panel-body">
+                    <h2>{{ mode === 'Select' ? 'Edit PDF' : mode }}</h2>
+                    <div class="hint"><Info class="shrink-0" /><span>{{ tool[2] }}</span></div>
+                    <form v-if="editing" class="space-y-3" @submit.prevent="applyEdit">
+                        <label class="block font-semibold" for="replacement">Replacement text</label>
+                        <input id="replacement" ref="replacementInput" v-model="replacement" maxlength="1000"
+                            class="w-full rounded-lg border p-2" :disabled="busy" @keydown.esc="editing=null" />
+                        <label v-if="visual" class="block">Replacement font
+                            <select v-model="fallbackFont" class="mt-1 w-full rounded-lg border bg-white p-2">
+                                <option value="sans-serif">Sans serif</option>
+                                <option value="serif">Serif</option>
+                                <option value="monospace">Monospace</option>
+                            </select>
+                        </label>
+                        <p v-if="visual" class="rounded-lg bg-amber-50 p-3 text-amber-900">
+                            Visual correction only. A white background and your chosen font will cover this line. The original text stays searchable.
+                        </p>
+                        <p v-else>{{ editing.run.font }} · {{ Math.round(editing.run.size*10)/10 }} pt. Longer text may overlap nearby content.</p>
+                        <button class="primary" :disabled="busy" type="submit">{{ visual ? 'Apply visual correction' : 'Replace text' }}</button>
+                        <button type="button" :disabled="busy" @click="editing=null">Cancel</button>
+                    </form>
+                    <template v-else-if="isEditingText">
+                        <p>{{ busy ? 'Finding text…' : targets.length + ' text areas on this page' }}</p>
+                        <p>Text editing is not secure redaction.</p>
+                    </template>
+                    <template v-else-if="mode !== 'Select'">
+                        <input v-if="hasText(mode)" v-model="text" maxlength="300" :placeholder="'Enter ' + mode.toLowerCase()"
+                            class="w-full rounded-lg border p-2" />
+                        <div v-if="!['Whiteout','Image'].includes(mode)" class="flex flex-wrap items-center gap-2">
+                            <button v-for="shade in colors" :key="shade" :aria-label="'Color ' + shade"
+                                class="swatch" :class="shade === color && 'ring-2 ring-slate-400 ring-offset-2'"
+                                :style="{backgroundColor:shade}" @click="color = shade" />
+                            <input v-model="color" type="color" aria-label="Custom color" class="size-7" />
                         </div>
+                        <label v-if="hasText(mode) || ['Signature','Draw','Box'].includes(mode)" class="flex items-center gap-2">
+                            {{ hasText(mode) ? 'Text size' : 'Stroke' }}
+                            <input v-model.number="size" type="range" min="6" max="64" class="min-w-0 flex-1 accent-red-600" />{{ size }}
+                        </label>
+                        <p v-if="mode === 'Whiteout'" class="text-amber-900">Whiteout only hides content visually. Do not use it for sensitive data.</p>
+                    </template>
+                    <template v-else-if="active">
+                        <input v-if="hasText(active.kind) || active.kind === 'Correction'" v-model="active.label" aria-label="Edit annotation"
+                            class="w-full rounded-lg border p-2" @focus="remember" />
+                        <label class="flex items-center gap-2">Size <input v-model.number="active.scale" type="range" min="0.1" max="4" step="0.05"
+                            class="min-w-0 flex-1" @pointerdown="remember" @keydown="remember" /></label>
+                        <button @click="remove"><Trash2 /> Delete</button>
+                    </template>
+                    <h3 class="font-semibold text-slate-950">On this page</h3>
+                    <p v-if="!pageMarks.length && !pageChanges.length" class="text-slate-500">Nothing added to this page yet.</p>
+                    <div v-for="change in pageChanges" :key="change.x+'-'+change.y" class="flex items-center gap-2 rounded-lg border px-3 py-2">
+                        <TextCursorInput /><span class="truncate">{{ change.value || 'Text removed' }}</span>
                     </div>
-                </template>
-            </div>
-            <aside v-if="ready" class="flex flex-col gap-4 border-l border-slate-200 p-5 text-sm text-slate-600">
-                <h2 class="text-xl font-semibold text-slate-950">{{ mode }}</h2>
-                <p>{{ pdf ? tool[2] : 'Choose a PDF to start. ' + tool[2] }}</p>
-                <p class="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Annotations sit above the original page. Whiteout only hides content visually. Never use it to remove sensitive data.</p>
-                <div v-if="pdf" class="space-y-1">
-                    <h3 class="font-semibold text-slate-900">On this page · {{ pageMarks.length }}</h3>
-                    <button v-for="m in pageMarks" :key="m.id" class="w-full" :aria-pressed="selected === m.id"
-                        @click="mode='Select'; selected=m.id">
-                        <span class="truncate">{{ m.kind }} {{ hasText(m.kind) ? m.label : '' }}</span>
+                    <button v-for="m in pageMarks" :key="m.id" class="entry" :aria-pressed="selected === m.id"
+                        :disabled="busy || !!editing" @click="mode='Select'; selected=m.id">
+                        <component :is="tools.find(t=>t[0]===m.kind)?.[1] || Type" />
+                        <span class="truncate">{{ m.label && (hasText(m.kind) || m.kind==='Correction') ? m.label : m.kind }}</span>
                     </button>
                 </div>
-                <button class="save mt-auto" :disabled="busy || !marks.length" @click="save">
-                    <Download /> {{ status || (busy ? 'Working…' : 'Save PDF') }}
-                </button>
-                <button v-if="saving" @click="controller.abort()">Cancel</button>
+                <footer>
+                    <button v-if="saving" @click="controller.abort()">Cancel</button>
+                    <button class="primary save" :disabled="busy || !changed || !!editing" @click="save">
+                        {{ status || (busy ? 'Working…' : 'Save PDF') }} <ArrowRight />
+                    </button>
+                </footer>
             </aside>
         </div>
-    </div>
+    </main>
 </template>
 
 <style scoped>
-.editor button {display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer}
-.editor button:hover:not(:disabled){background:#f1f2f7}
-.editor button:disabled{opacity:.42;cursor:not-allowed}
-.editor button[aria-pressed=true],.editor button.save{background:#d63630;color:white}
-.editor button[aria-pressed=true]:hover:not(:disabled),.editor button.save:hover:not(:disabled){background:#b52923}
-.editor button.save{padding:13px;font-size:15px}
-.editor button.swatch{width:22px;height:22px;border-radius:50%}
-.editor button svg{width:18px;height:18px}
+.editor {--line:#e6e5f0;--accent:#be4b28;display:flex;flex-direction:column;height:100dvh;background:white;color:#50516b;font-size:14px;overflow:hidden}
+.editor * {border-color:var(--line)}
+.editor button {display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px;border-radius:999px;cursor:pointer}
+.editor button:hover:not(:disabled) {background:#f3f3fa}
+.editor button:disabled {opacity:.42;cursor:default}
+.editor button:focus-visible {outline:2px solid #5855d7;outline-offset:2px}
+.editor svg {width:19px;height:19px;flex-shrink:0}
+.pill {display:flex;align-items:center;gap:6px;background:#f7f6fb;border-radius:999px;padding:5px}
+.tools {display:flex;justify-content:safe center;gap:3px;overflow-x:auto;padding:7px 12px;border-bottom:1px solid var(--line);flex-shrink:0}
+.tools button {flex-direction:column;min-width:68px;gap:2px;font-size:12px;line-height:15px;white-space:nowrap}
+.editor .tools button[aria-pressed=true],.editor button.primary {color:white;background:var(--accent);box-shadow:0 6px 16px #bd4a2829}
+.editor button.primary:hover:not(:disabled) {background:#a93e20}
+.workspace {display:grid;flex:1;min-height:0;grid-template-columns:clamp(136px,12.2vw,190px) minmax(0,1fr) clamp(290px,25vw,380px);grid-template-rows:minmax(0,1fr)}
+.pages {display:flex;flex-direction:column;align-items:center;gap:12px;border-right:1px solid var(--line);overflow:auto;padding:18px 12px}
+.pages .thumb {flex-direction:column;width:85%;gap:10px;font-size:12px;border-radius:8px}
+.thumb[aria-current=page] canvas {outline:2px solid var(--accent);outline-offset:3px}
+.pages .append {width:100%;border:1.5px dashed var(--line);font-size:12px;white-space:nowrap}
+.stage {overflow:auto;background:#f8f7fa;padding:32px 5%;overscroll-behavior:contain}
+.paper {margin:auto;position:relative;background:white;box-shadow:0 0 0 1px #e3e3e9,0 12px 40px #28203916}
+.editor .target {position:absolute;display:block;cursor:text;padding:0;border-radius:2px;outline:1px dashed #655bd855;background:#6255ed08}
+.editor .target:hover:not(:disabled),.editor .target[aria-pressed=true] {background:#655bd82b;outline:1px solid #655bd8;opacity:1}
+.panel {display:flex;min-height:0;flex-direction:column;border-left:1px solid var(--line)}
+.panel-body {flex:1;min-height:0;overflow:auto;padding:20px}
+.panel-body>*+* {margin-top:16px}
+.panel h2 {font-weight:700;color:#10152c;font-size:18px;border-bottom:1px solid var(--line);margin:-4px -20px 20px;padding:0 20px 16px}
+.hint {display:flex;gap:10px;border-radius:8px;background:#f1f3ff;border:1px solid #d8ddff;padding:14px;line-height:1.5;color:#242748}
+.hint svg {color:#6473df}
+.panel .entry {width:100%;justify-content:flex-start;padding:9px 14px;border:1px solid var(--line);margin-top:6px}
+.entry[aria-pressed=true] {background:#fff2eb}
+.editor .swatch {width:22px;height:22px}
+.panel footer {display:flex;align-items:center;border-top:1px solid var(--line);padding:16px 20px}
+.panel .save {width:100%;font-size:16px;font-weight:600;padding:15px}
+.panel .save:disabled {opacity:.75}
+@media(max-width:900px) {
+    .workspace {grid-template-columns:minmax(0,1fr) 260px;grid-template-rows:74px minmax(0,1fr)}
+    .pages {grid-column:1/-1;border-bottom:1px solid var(--line);flex-direction:row;padding:5px 12px}
+    .pages .thumb {width:auto;flex-direction:row}
+    .thumb canvas {width:32px;max-height:48px}
+    .pages .append {width:auto;flex-shrink:0}
+    .stage {padding:16px}
+}
+@media(max-width:680px) {
+    .workspace {grid-template-columns:minmax(0,1fr);grid-template-rows:62px minmax(0,1fr) min(31dvh,240px)}
+    .panel {border-top:1px solid var(--line)}
+    .panel-body,.panel footer {padding:10px 14px}
+    .panel h2 {display:none}
+    .panel .save {font-size:14px;padding:9px}
+    .panel-body>*+* {margin-top:8px}
+    .pill {gap:0;padding:0}
+    .editor header button {padding:6px}
+    .tools {justify-content:flex-start}
+}
 </style>
