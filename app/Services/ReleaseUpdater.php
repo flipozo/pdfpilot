@@ -83,7 +83,7 @@ class ReleaseUpdater
             default => 0,
         };
 
-        return array_intersect_key($state, array_flip(['phase','updated','version','error','backup','from'])) + [
+        return array_intersect_key($state, array_flip(['phase', 'updated', 'version', 'error', 'backup', 'from'])) + [
             'percent' => (int) $percent,
             'done' => $percent === 100,
         ];
@@ -92,6 +92,7 @@ class ReleaseUpdater
     public function history(): array
     {
         $state = $this->state();
+
         return $state ? [$this->summary($state), ...$state['history']] : [];
     }
 
@@ -139,7 +140,7 @@ class ReleaseUpdater
                 while (! is_dir($parent)) {
                     $parent = dirname($parent);
                 }
-                $this->ensure(is_writable($parent) && (!file_exists($target) || (is_file($target) && is_readable($target))), 'Check permissions for '.$name);
+                $this->ensure(is_writable($parent) && (! file_exists($target) || (is_file($target) && is_readable($target))), 'Check permissions for '.$name);
                 $bytes += $entry['size'] + (is_file($target) ? filesize($target) : 0);
             }
             $zip->close();
@@ -152,7 +153,7 @@ class ReleaseUpdater
 
             return $this->save([
                 'id' => $id, 'version' => $version, 'from' => $from, 'phase' => 'prepare', 'offset' => 0,
-                'files' => $files, 'original' => [], 'token' => hash('sha256', $secret), 'expires' => time()+7200,
+                'files' => $files, 'original' => [], 'token' => hash('sha256', $secret), 'expires' => time() + 7200,
                 'history' => array_slice($history, 0, 19),
             ]);
         });
@@ -175,7 +176,7 @@ class ReleaseUpdater
             $current = is_file($target) ? hash_file('sha256', $target) : null;
             if ($phase === 'prepare') {
                 $bytes = $zip->getFromName($name);
-                $this->ensure(is_string($bytes) && hash('sha256',$bytes) === $hash, 'Package checksum failed for '.$name);
+                $this->ensure(is_string($bytes) && hash('sha256', $bytes) === $hash, 'Package checksum failed for '.$name);
                 $state['original'][$name] = $current;
                 if ($current !== $hash) {
                     $this->write($dir.'/new/'.$name, $bytes);
@@ -186,14 +187,14 @@ class ReleaseUpdater
             } else {
                 $old = $state['original'][$name];
                 $wanted = $phase === 'install' ? $hash : $old;
-                if ($current !== $wanted && !($phase === 'restore' && $current !== $hash)) {
+                if ($current !== $wanted && ! ($phase === 'restore' && $current !== $hash)) {
                     $this->ensure($current === ($phase === 'install' ? $old : $hash), 'File changed during update: '.$name);
                     if ($wanted === null) {
                         $this->ensure(unlink($target), 'Cannot remove new file.');
                     } else {
                         $file = $dir.($phase === 'install' ? '/new/' : '/old/').$name;
                         $bytes = file_get_contents($file);
-                        $this->ensure(hash('sha256',$bytes) === $wanted, 'Staged file checksum failed.');
+                        $this->ensure(hash('sha256', $bytes) === $wanted, 'Staged file checksum failed.');
                         $this->write($target, $bytes);
                     }
                 }
@@ -220,12 +221,12 @@ class ReleaseUpdater
 
     private function command(Kernel $kernel, string $command, array $options = []): void
     {
-        $this->ensure($kernel->call($command, $options + ['--no-interaction'=>true]) === 0, $command.' failed. Check the Laravel log.');
+        $this->ensure($kernel->call($command, $options + ['--no-interaction' => true]) === 0, $command.' failed. Check the Laravel log.');
     }
 
     private function clearCaches(): void
     {
-        foreach (['config.php','events.php','routes-*.php','services.php','packages.php'] as $pattern) {
+        foreach (['config.php', 'events.php', 'routes-*.php', 'services.php', 'packages.php'] as $pattern) {
             foreach (glob($this->root.'/bootstrap/cache/'.$pattern) as $file) {
                 $this->ensure(unlink($file), 'Could not clear cached configuration.');
             }
@@ -237,16 +238,16 @@ class ReleaseUpdater
     {
         $this->clearCaches();
         $kernel = $this->boot();
-        $this->command($kernel, 'migrate', ['--force'=>true]);
+        $this->command($kernel, 'migrate', ['--force' => true]);
         $migrator = app('migrator');
         $pending = array_diff(array_keys($migrator->getMigrationFiles(database_path('migrations'))), $migrator->getRepository()->getRan());
-        $this->ensure(!$pending, 'Pending migrations: '.implode(', ', $pending));
-        $this->command($kernel,'view:clear');
+        $this->ensure(! $pending, 'Pending migrations: '.implode(', ', $pending));
+        $this->command($kernel, 'view:clear');
     }
 
     private function reopen(): void
     {
-        foreach (['maintenance.php','down'] as $name) {
+        foreach (['maintenance.php', 'down'] as $name) {
             $path = $this->root.'/storage/framework/'.$name;
             if (is_file($path)) {
                 $this->ensure(unlink($path), 'Cannot remove maintenance flag.');
@@ -257,16 +258,16 @@ class ReleaseUpdater
     public function execute(string $secret, string $action): array
     {
         $key = $this->root.'/storage/framework/pdfpilot-recovery.key';
-        $manual = is_file($key) && filemtime($key) > time()-3600 && strlen($secret) >= 32
+        $manual = is_file($key) && filemtime($key) > time() - 3600 && strlen($secret) >= 32
             && hash_equals(trim(file_get_contents($key)), $secret);
         if ($manual && $action === 'start') {
             return $this->start($this->root.'/storage/framework/update.zip', bin2hex(random_bytes(32)));
         }
 
-        return $this->exclusive(function () use ($manual,$secret,$action): array {
+        return $this->exclusive(function () use ($manual, $secret, $action): array {
             $state = $this->state();
-            $this->ensure($manual || (($state['expires'] ?? 0) > time() && hash_equals($state['token'],hash('sha256',$secret))), 'Invalid or expired recovery key.');
-            if (!$state || $this->summary($state)['done']) {
+            $this->ensure($manual || (($state['expires'] ?? 0) > time() && hash_equals($state['token'], hash('sha256', $secret))), 'Invalid or expired recovery key.');
+            if (! $state || $this->summary($state)['done']) {
                 if ($manual) {
                     match ($action) {
                         'migrate' => $this->migrate(),
@@ -275,26 +276,28 @@ class ReleaseUpdater
                         default => null,
                     };
                 }
-                return $state ? $this->summary($state) : ['done'=>true,'phase'=>'idle'];
+
+                return $state ? $this->summary($state) : ['done' => true, 'phase' => 'idle'];
             }
             if ($action === 'status') {
                 return $this->summary($state);
             }
             $phase = $state['phase'];
             if ($action === 'rollback') {
-                $this->ensure(in_array($phase,['prepare','backup','maintenance','install','restore'],true), 'Database changes may have started. Resume migrations or recover the database and files together.');
+                $this->ensure(in_array($phase, ['prepare', 'backup', 'maintenance', 'install', 'restore'], true), 'Database changes may have started. Resume migrations or recover the database and files together.');
                 if ($phase === 'install') {
                     $state['phase'] = 'restore';
                     $state['offset'] = 0;
                 } elseif ($phase !== 'restore') {
-                    if ($phase === 'maintenance' && !empty($state['ownsMaintenance'])) {
+                    if ($phase === 'maintenance' && ! empty($state['ownsMaintenance'])) {
                         $this->reopen();
                     }
                     $state['phase'] = 'cancelled';
                 }
+
                 return $this->save($state);
             }
-            $this->ensure($action === 'step','Resume or restore the active update first.');
+            $this->ensure($action === 'step', 'Resume or restore the active update first.');
             try {
                 if ($phase !== 'restore' && empty($state['restoring'])) {
                     unset($state['error']);
@@ -306,27 +309,27 @@ class ReleaseUpdater
                         if ($phase === 'restore') {
                             $state['restoring'] = true;
                         }
-                        $this->batch($state,$this->directory.'/'.$state['id']);
+                        $this->batch($state, $this->directory.'/'.$state['id']);
                         break;
                     case 'backup':
                         $this->boot();
-                        $this->ensure(config('app.maintenance.driver','file') === 'file' && !app()->isDownForMaintenance(), 'Requires a live site with file maintenance mode.');
+                        $this->ensure(config('app.maintenance.driver', 'file') === 'file' && ! app()->isDownForMaintenance(), 'Requires a live site with file maintenance mode.');
                         $backup = app(BackupService::class);
-                        $existing = array_column($backup->listBackups(),'name');
+                        $existing = array_column($backup->listBackups(), 'name');
                         $backup->runBackup('db');
-                        $created = array_filter($backup->listBackups(),fn(array $item):bool => $item['size']>0 && !in_array($item['name'],$existing,true));
-                        $this->ensure((bool)$created, 'Could not verify the database backup.');
+                        $created = array_filter($backup->listBackups(), fn (array $item): bool => $item['size'] > 0 && ! in_array($item['name'], $existing, true));
+                        $this->ensure((bool) $created, 'Could not verify the database backup.');
                         $state['backup'] = reset($created)['name'];
                         $state['phase'] = 'maintenance';
                         break;
                     case 'maintenance':
                         $kernel = $this->boot();
                         if (empty($state['ownsMaintenance'])) {
-                            $this->ensure(!app()->isDownForMaintenance(),'Site already in maintenance mode.');
+                            $this->ensure(! app()->isDownForMaintenance(), 'Site already in maintenance mode.');
                             $state['ownsMaintenance'] = true;
                             $this->save($state);
                         }
-                        $this->command($kernel,'down',['--retry'=>60]);
+                        $this->command($kernel, 'down', ['--retry' => 60]);
                         $state['phase'] = 'install';
                         break;
                     case 'migrate':
@@ -342,15 +345,17 @@ class ReleaseUpdater
                 }
             } catch (Throwable $error) {
                 error_log('PDFPilot update '.$phase.': '.$error->getMessage());
-                $state['error'] = $error instanceof RuntimeException ? substr($error->getMessage(),0,250) : 'Step failed. Check the PHP error log.';
+                $state['error'] = $error instanceof RuntimeException ? substr($error->getMessage(), 0, 250) : 'Step failed. Check the PHP error log.';
                 if ($phase === 'install') {
                     $state['phase'] = 'restore';
                     $state['offset'] = 0;
+
                     return $this->save($state);
                 }
                 $this->save($state);
                 throw new RuntimeException($state['error']);
             }
+
             return $this->save($state);
         });
     }

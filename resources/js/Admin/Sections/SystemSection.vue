@@ -38,6 +38,7 @@ const props = defineProps({
     activeTab: { type: String, required: true },
     doctor: { type: Object, required: true },
     backups: { type: Array, default: () => [] },
+    updates: { type: Array, default: () => [] },
     auditLogs: { type: Array, default: () => [] },
 });
 
@@ -46,7 +47,34 @@ const runningDoctor = ref(false);
 const runningTool = ref(null);
 const updateFileInput = ref(null);
 const uploadingUpdate = ref(false);
-const lastUpdateResult = ref(null);
+const lastUpdateResult = ref(props.updates[0] || null);
+const updateKey = ref(sessionStorage.getItem('pdfpilot-update'));
+const updateError = ref('');
+
+async function runUpdate(action = 'step') {
+    uploadingUpdate.value = true;
+    updateError.value = '';
+    try {
+        do {
+            const response = await fetch('/recovery.php', {
+                method: 'POST',
+                headers: { 'X-Update-Key': updateKey.value },
+                body: new URLSearchParams({ action }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.phase) throw Error(result.message || 'Invalid update response.');
+            lastUpdateResult.value = result;
+            action = 'step';
+        } while (!lastUpdateResult.value.done);
+        sessionStorage.removeItem('pdfpilot-update');
+        updateKey.value = null;
+        if (lastUpdateResult.value.phase === 'complete') toast.success('Update complete', 'Reload to use the new version.');
+    } catch (error) {
+        updateError.value = error.message;
+    } finally {
+        uploadingUpdate.value = false;
+    }
+}
 
 const handleUpdateUpload = async (event) => {
     const file = event.target?.files?.[0];
@@ -69,8 +97,11 @@ const handleUpdateUpload = async (event) => {
         if (!response.ok) {
             throw new Error(data.message || `Update failed (${response.status})`);
         }
+        if (!data.token) throw Error('Update did not start.');
+        updateKey.value = data.token;
+        sessionStorage.setItem('pdfpilot-update', data.token);
         lastUpdateResult.value = data;
-        toast.success('Update applied', data.message);
+        await runUpdate();
     } catch (err) {
         toast.error('Update failed', err.message);
     } finally {
@@ -365,7 +396,7 @@ watch(() => props.activeTab, (tab) => {
             <CardContent class="space-y-3">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <p class="text-sm text-muted-foreground">
-                        Upload an update <code>.zip</code> package. Protected paths (<code>.env</code>, <code>storage/</code>, <code>public/uploads/</code>) are preserved, and <code>php artisan migrate --force</code> + cache clear run automatically.
+                        Choose the official <code>-update.zip</code> from your release. Keep this tab open through backup, installation and migration. For an interrupted update, open <a class="underline" href="/recovery.php" target="_blank" rel="noopener">Recovery</a>.
                     </p>
                     <input
                         ref="updateFileInput"
@@ -387,9 +418,20 @@ watch(() => props.activeTab, (tab) => {
                     </Button>
                 </div>
                 <div v-if="lastUpdateResult" class="rounded-lg border border-border bg-muted/40 p-3 text-xs space-y-1">
-                    <p class="font-medium text-foreground">{{ lastUpdateResult.message }}</p>
-                    <pre v-if="lastUpdateResult.migration_output" class="whitespace-pre-wrap text-muted-foreground">{{ lastUpdateResult.migration_output }}</pre>
+                    <p class="font-medium text-foreground">{{ lastUpdateResult.version }} · {{ lastUpdateResult.phase }} · {{ lastUpdateResult.percent }}%</p>
+                    <progress class="w-full" :value="lastUpdateResult.percent" max="100" />
+                    <p v-if="lastUpdateResult.backup">Database backup · {{ lastUpdateResult.backup }}</p>
+                    <p v-if="lastUpdateResult.error">{{ lastUpdateResult.error }}</p>
                 </div>
+                <p v-if="updateError" role="alert">{{ updateError }}</p>
+                <div v-if="updateKey && !uploadingUpdate" class="flex gap-2">
+                    <Button @click="runUpdate()">Resume</Button>
+                    <Button variant="outline" @click="runUpdate('rollback')">Cancel or restore files</Button>
+                </div>
+                <details v-if="updates.length" class="text-sm">
+                    <summary>Update history</summary>
+                    <p v-for="item in updates" :key="item.updated">{{ item.updated }} · {{ item.version }} · {{ item.phase }} {{ item.error }}</p>
+                </details>
             </CardContent>
         </Card>
 

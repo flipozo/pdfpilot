@@ -15,7 +15,7 @@ return [
 
     'name' => env('APP_NAME', 'PDFPilot'),
 
-    'version' => is_file(base_path('VERSION')) ? trim(file_get_contents(base_path('VERSION'))) : env('APP_VERSION', '0.0.3'),
+    'version' => is_file(base_path('VERSION')) ? trim(file_get_contents(base_path('VERSION'))) : env('APP_VERSION', '1.0.0'),
 
     /*
     |--------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, defineAsyncComponent } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Info, Loader2, ShieldCheck } from '@lucide/vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
@@ -15,6 +15,8 @@ const props = defineProps({
 });
 
 const page = usePage();
+const PdfEditor = defineAsyncComponent(() => import('@/Components/PdfEditor.vue'));
+const isEditor = computed(() => props.tool.slug === 'edit-pdf');
 const {
     form, locked, upgradeOpen, planLimits, maxFiles, onFilesSelected, removeFile, moveFile, submit,
 } = useToolForm(props);
@@ -43,7 +45,7 @@ const canSubmit = computed(() => {
     <Head :title="tool.name" />
 
     <AppLayout>
-        <section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+        <section class="mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6" :class="isEditor ? 'max-w-screen-2xl' : 'max-w-5xl'">
             <div class="space-y-3">
                 <Link href="/" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900">
                     <ArrowLeft class="w-3.5 h-3.5" />
@@ -58,7 +60,7 @@ const canSubmit = computed(() => {
                         </div>
                         <p class="text-sm sm:text-base text-slate-600">{{ tool.description }}</p>
                     </div>
-                    <div class="inline-flex items-center gap-1.5 text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
+                    <div v-if="!isEditor" class="inline-flex items-center gap-1.5 text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
                         <ShieldCheck class="w-4 h-4 text-emerald-600" />
                         <span>Auto-purged after processing</span>
                     </div>
@@ -81,7 +83,8 @@ const canSubmit = computed(() => {
                 {{ flashError }}
             </div>
 
-            <form @submit.prevent="submit" :class="tool.options.length > 0 ? 'grid lg:grid-cols-12 gap-6 items-start' : 'space-y-6'">
+            <PdfEditor v-if="isEditor" :locked="locked" :max-mb="planLimits.max_file_size_mb" @upgrade-required="upgradeOpen = true" />
+            <form v-else @submit.prevent="submit" :class="tool.options.length > 0 ? 'grid lg:grid-cols-12 gap-6 items-start' : 'space-y-6'">
                 <div :class="tool.options.length > 0 ? 'lg:col-span-7 space-y-4' : 'space-y-4'">
                     <FileDropzone
                         v-if="tool.max_files > 0"

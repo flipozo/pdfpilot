@@ -668,7 +668,7 @@ return [
         'edit-pdf' => [
             'name' => 'Edit PDF',
             'category' => 'edit',
-            'description' => 'Add styled text annotations to any PDF page.',
+            'description' => 'Add text, images, signatures, highlights and drawings directly on PDF pages.',
             'icon' => '/assets/images/tools/edit-pdf.svg',
             'enabled' => true,
             'tier' => 'pro',
