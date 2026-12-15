@@ -15,7 +15,7 @@ export function openPdf(data) {
     });
 }
 
-async function extractText(page, layout) {
+export async function extractText(page, layout) {
     const {items} = await page.getTextContent();
     let result = '', last;
     for (const item of items) {
@@ -49,7 +49,7 @@ export async function convert({slug,files,options},signal,progress) {
             signal.throwIfAborted();
             const page = await doc.getPage(index+1);
             try {
-                if (slug === 'pdf-to-text') text.push(await extractText(page, options.keep_layout));
+                if (slug === 'pdf-to-text' || slug === 'pdf-to-markdown') text.push(await extractText(page, options.keep_layout));
                 else {
                     const viewport = page.getViewport({scale:Number(options.dpi)/72});
                     canvas.width = Math.ceil(viewport.width);
@@ -71,6 +71,10 @@ export async function convert({slug,files,options},signal,progress) {
         }
         if (!text.length) return zip.end();
         check(text.some(page=>page.trim()), 'No extractable text found. Scanned pages may require OCR.');
+        if (slug === 'pdf-to-markdown') {
+            const pages = text.map((value,i)=>'## Page '+(i+1)+'\n\n'+value.replaceAll('&','&amp;').replaceAll('<','&lt;'));
+            return {blob:new Blob([pages.join('\n\n---\n\n')],{type:'text/markdown'}),name:'document.md'};
+        }
         return {blob:new Blob([text.join('\n\f\n')],{type:'text/plain;charset=utf-8'}),name:'document.txt'};
     } finally {
         signal.removeEventListener('abort',cancel);

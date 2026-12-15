@@ -22,9 +22,15 @@ export function ranges(value, count) {
 export async function detectFile(file) {
     const bytes = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
     const header = String.fromCharCode(...bytes);
-    if (/%PDF-\d\.\d/.test(header) && !header.startsWith('\xff\xd8') && !header.startsWith('\x89PNG')) return 'application/pdf';
+    if (/^\s*%PDF-\d\.\d/.test(header)) return 'application/pdf';
     if (header.startsWith('\xff\xd8\xff')) return 'image/jpeg';
-    if (header.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
+    if (header.startsWith('\x89PNG\r\n\x1a\n')) {
+        check(bytes.length >= 33 && header.slice(12,16) === 'IHDR', 'Invalid PNG header.');
+        const view = new DataView(bytes.buffer);
+        const pixels = view.getUint32(16) * view.getUint32(20);
+        check(pixels > 0 && pixels <= 16000000, 'Choose a PNG of up to 16 megapixels.');
+        return 'image/png';
+    }
     if (header.startsWith('RIFF') && header.slice(8,12) === 'WEBP') return 'image/webp';
     throw new FileError('Unsupported file. Check the file format and try again.');
 }
@@ -42,7 +48,7 @@ export async function validateFiles(files, types, maxMb) {
 export function friendlyError(error) {
     if (error instanceof FileError) return error.message;
     if (/password|encrypted|decrypt/i.test(error.name + error.message)) return 'Check your password or unlock this PDF first.';
-    if (/WinAnsi/.test(error.message)) return 'This font cannot display the watermark. Use Latin characters or add it in Edit PDF.';
+    if (/WinAnsi/.test(error.message)) return 'This font cannot display those characters. Try Latin text or add the label in Edit PDF.';
     return 'Could not process this file. Check for damage, unsupported features or insufficient device memory.';
 }
 

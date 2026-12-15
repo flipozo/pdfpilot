@@ -1,4 +1,5 @@
-import { PDFCheckBox, PDFTextField, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFDocument, StandardFonts, degrees, PageSizes, rgb } from '@cantoo/pdf-lib';
+import { editableText, replaceText } from './pdfText.js';
+import { PDFInvalidObject, PDFName, PDFCheckBox, PDFTextField, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFDocument, StandardFonts, degrees, PageSizes, rgb } from '@cantoo/pdf-lib';
 import { archive } from './pdfArchive.js';
 import { check, detectFile, ranges } from './pdfFiles.js';
 
@@ -7,7 +8,7 @@ const loadOptions = { updateMetadata: false, throwOnInvalidObject: true, preserv
 const pdfResult = (bytes, name) => ({ blob: new Blob([bytes], {type:'application/pdf'}), name: name + '.pdf' });
 
 async function copyPages(target, source, indices) {
-    check(!source.getForm().getFields().length, 'This document contains form fields. Flatten a copy before rearranging pages.');
+    check(!source.getForm().hasXFA() && !source.getForm().getFields().length, 'This document contains form fields. Flatten a copy before rearranging pages.');
     const pages = await target.copyPages(source, indices);
     for (const page of pages) target.addPage(page);
 }
@@ -60,7 +61,31 @@ function addLabel(page, font, options, index, count, watermark) {
     page.drawText(label,{ x:box.x+x,y:box.y+y, font,size,opacity,rotate:degrees(rotation+angle),color:rgb(0.15,0.15,0.15) });
 }
 
-export async function operate({slug,files,options:o,layers}, progress = () => {}) {
+export async function operate({slug,files,options:o,layers,rows,edits = []}, progress = () => {}) {
+    if (slug === 'compare-pdf') {
+        const report = await PDFDocument.create();
+        for (const [i,row] of rows.entries()) {
+            const page=report.addPage(PageSizes.A4);
+            page.drawText('Page '+(i+1)+' - '+row.summary,{x:30,y:795,size:12});
+            if (row.image) {
+                const image=await report.embedPng(await row.image.arrayBuffer());
+                const fit=image.scaleToFit(535,730);
+                page.drawImage(image,{x:30,y:760-fit.height,...fit});
+            }
+            if (row.snippets) {
+                for (const [index,text] of row.snippets.entries()) {
+                    const y=740-320*index;
+                    page.drawText('Document '+(index+1),{x:30,y,size:13});
+                    try {
+                        page.drawText(text.match(/.{1,60}/gu)?.join('\n') || '(end of text)',{x:30,y:y-28,size:10});
+                    } catch {
+                        page.drawText('Preview unavailable for this script. See original document.',{x:30,y:y-28,size:10});
+                    }
+                }
+            }
+        }
+        return pdfResult(await report.save(saveOptions),'comparison');
+    }
     if (['merge-pdf','jpg-to-pdf','png-to-pdf','scan-to-pdf'].includes(slug)) {
         const out = await PDFDocument.create();
         for (const [index,file] of files.entries()) {
@@ -176,14 +201,49 @@ export async function operate({slug,files,options:o,layers}, progress = () => {}
         case 'protect-pdf':
             check(o.password && new TextEncoder().encode(o.password).length <= 127, 'Use a password of 1 to 127 UTF-8 bytes.');
             doc.encrypt({userPassword:o.password});
-            break;
-        case 'unlock-pdf': break;
+            // Conventional cross-reference tables avoid ambiguous encrypted object streams.
+            return pdfResult(await doc.save({...saveOptions,useObjectStreams:false,rewrite:true}),'protected');
+        case 'unlock-pdf': {
+            // Cantoo 2.11 may retain the original unencrypted XRef stream as
+            // an invalid object, including its obsolete Encrypt trailer entry.
+            for (const [ref,obj] of doc.context.enumerateIndirectObjects()) {
+                if (obj instanceof PDFInvalidObject) {
+                    check(obj.sizeInBytes() <= 4194304, 'Unsupported encrypted PDF structure.');
+                    const raw = new Uint8Array(obj.sizeInBytes());
+                    obj.copyBytesInto(raw,0);
+                    const header = new TextDecoder().decode(raw.subarray(0,2048)).split('stream')[0];
+                    check(/^\s*<<[^]*?\/Type\s*\/XRef\b/.test(header), 'Cannot safely decode this encrypted document.');
+                    doc.context.delete(ref);
+                } else if (obj.dict?.get?.(PDFName.of('Type')) === PDFName.of('XRef')) {
+                    doc.context.delete(ref);
+                }
+            }
+            const output = await doc.save({...saveOptions,rewrite:true});
+            const reopened = await PDFDocument.load(output,loadOptions);
+            check(reopened.getPageCount() === count,'Could not verify the unlocked PDF.');
+            return pdfResult(output,'unlocked');
+        }
         case 'compress-pdf': {
             const result = await doc.save({...saveOptions,rewrite:true,useObjectStreams:true});
             check(result.length < bytes.byteLength, 'No smaller lossless output was possible. Your original file is unchanged.');
             return pdfResult(result,'compressed');
         }
+        case 'append-pages': {
+            if (files.length === 1) {
+                const {width,height} = doc.getPage(count-1).getSize();
+                doc.addPage([width,height]);
+            } else {
+                for (const file of files.slice(1)) {
+                    const source = await PDFDocument.load(await file.arrayBuffer(),loadOptions);
+                    await copyPages(doc,source,source.getPageIndices());
+                }
+            }
+            return pdfResult(await doc.save({...saveOptions,rewrite:true}),'extended');
+        }
+        case 'inspect-text':
+            return {runs:editableText(doc,o.page)};
         case 'edit-pdf':
+            if (edits.length) replaceText(doc,edits);
             for (const [i,layer] of layers.entries()) {
                 const image = await doc.embedPng(await layer.blob.arrayBuffer());
                 doc.getPage(layer.index).drawImage(image,{...layer.box,rotate:degrees(layer.rotation)});
@@ -192,5 +252,5 @@ export async function operate({slug,files,options:o,layers}, progress = () => {}
             break;
         default: throw Error('Unsupported operation');
     }
-    return pdfResult(await doc.save(saveOptions),slug);
+    return pdfResult(await doc.save(edits.length ? {...saveOptions,rewrite:true} : saveOptions),slug);
 }

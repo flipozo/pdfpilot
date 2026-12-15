@@ -17,10 +17,15 @@ async function convertWebp(file) {
 }
 
 export async function runPdf(job, signal, progress) {
-    if (['pdf-to-jpg','pdf-to-png','pdf-to-text'].includes(job.slug)) {
+    if (['pdf-to-jpg','pdf-to-png','pdf-to-text','pdf-to-markdown'].includes(job.slug)) {
         const { convert } = await import('./pdfRender.js');
         signal.throwIfAborted();
         return convert(job,signal,progress);
+    }
+    if (job.slug === 'compare-pdf') {
+        const { compare } = await import('./pdfCompare.js');
+        signal.throwIfAborted();
+        job.rows = await compare(job.files,job.options.mode==='visual',signal,progress);
     }
     if (job.slug === 'scan-to-pdf') {
         for (const [i,file] of job.files.entries()) {

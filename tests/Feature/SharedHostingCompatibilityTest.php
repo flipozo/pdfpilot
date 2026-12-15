@@ -28,6 +28,8 @@ class SharedHostingCompatibilityTest extends TestCase
             ->assertStatus(200)
             ->assertInertia(function (Assert $page): void {
                 $tools = collect($page->toArray()['props']['tools']);
+                $this->assertCount(32, $tools->where('enabled', true));
+                $this->assertCount(24, config('pdftools.browser_tools'));
                 $this->assertTrue($tools->firstWhere('slug', 'merge-pdf')['enabled']);
                 $this->assertTrue($tools->firstWhere('slug', 'compress-image')['enabled']);
                 $this->assertTrue($tools->firstWhere('slug', 'pdf-to-text')['enabled']);

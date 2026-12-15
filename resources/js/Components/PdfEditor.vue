@@ -1,11 +1,10 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
-import { MousePointer2, Type, Highlighter, Square, Eraser, Pencil, ImagePlus, Signature, Undo2, Redo2, Trash2, Minus, Plus, ChevronLeft, ChevronRight, Download, X, Lock, StickyNote, Stamp } from '@lucide/vue';
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { MousePointer2, Type, Highlighter, Square, Eraser, Pencil, ImagePlus, Signature, Undo2, Redo2, Trash2, Minus, Plus, ChevronLeft, ChevronRight, Download, X, StickyNote, Stamp } from '@lucide/vue';
 import { authorizeExport, canvasBlob, friendlyError, validateFiles } from '../composables/pdfFiles.js';
-import FileDropzone from './FileDropzone.vue';
 
-const props = defineProps({ locked: Boolean, maxMb: Number });
-const emit = defineEmits(['upgrade-required']);
+const props = defineProps({ file: { type: File, required: true }, locked: Boolean, maxMb: Number });
+const emit = defineEmits(['upgrade-required', 'close']);
 const tools = [
     ['Select', MousePointer2, 'Drag an annotation to move it. Use the size control to resize it.'],
     ['Text', Type, 'Enter your text, then click on the page to place it.'],
@@ -25,7 +24,6 @@ const text = ref('');
 const imageInput = ref(null);
 const picture = shallowRef(null);
 const pdf = shallowRef(null);
-const source = shallowRef(null);
 const page = ref(1);
 const zoom = ref(100);
 const base = ref(null);
@@ -45,7 +43,7 @@ const ready = ref(false);
 const saving = ref(false);
 const status = ref('');
 let controller;
-let gesture, original, loadingTask, renderTask, serial = 0;
+let gesture, loadingTask, renderTask, serial = 0;
 
 function snapshot() {
     return marks.value.map(m => ({ ...m, points: m.points?.map(p => ({...p})) }));
@@ -73,32 +71,29 @@ function choose(kind) {
     if (kind === 'Highlight') color.value = '#ffcf29';
     if (kind === 'Image' && pdf.value) imageInput.value.click();
 }
-async function load(files) {
-    if (props.locked) return emit('upgrade-required');
-    const file = files[0];
-    if (file.size > props.maxMb * 1048576) {
-        error.value = 'Choose a PDF within your plan’s file size limit.';
-        return;
-    }
+let disposed = false;
+onMounted(async () => {
+    const file = props.file;
     busy.value = true;
     error.value = '';
     try {
         await validateFiles([file], ['application/pdf'], props.maxMb);
         const { openPdf } = await import('../composables/pdfRender.js');
-        original = file;
-        loadingTask = openPdf(await file.arrayBuffer());
+        const data = await file.arrayBuffer();
+        if (disposed) return;
+        loadingTask = openPdf(data);
         pdf.value = await loadingTask.promise;
-        source.value = file.name;
         await nextTick();
         await renderPage();
         ready.value = true;
     } catch {
-        closeDocument();
-        error.value = 'Unable to open this PDF. Choose an unlocked, valid PDF.';
+        if (!disposed) emit('close', file.size > props.maxMb * 1048576
+            ? 'Choose a PDF within your plan’s file size limit.'
+            : 'Unable to open this PDF. Choose an unlocked, valid PDF.');
     } finally {
         busy.value = false;
     }
-}
+});
 async function renderPage() {
     busy.value = true;
     selected.value = null;
@@ -120,26 +115,20 @@ async function renderPage() {
 async function changePage(delta) {
     page.value += delta;
     try { await renderPage(); }
-    catch { closeDocument(); error.value = 'Unable to render this page.'; }
+    catch { if (!disposed) emit('close', 'Unable to render this page.'); }
 }
-function closeDocument() {
+onBeforeUnmount(() => {
+    disposed = true;
     ready.value = false;
     controller?.abort();
     renderTask?.cancel();
+    renderTask = null;
     for (const canvas of [base.value,overlay.value]) {
         if (canvas) canvas.width = canvas.height = 0;
     }
     loadingTask?.destroy();
-    original = pdf.value = source.value = selected.value = picture.value = gesture = null;
-    marks.value = [];
-    undo.value = [];
-    redo.value = [];
-    page.value = 1;
-    zoom.value = 100;
-    text.value = '';
-    busy.value = false;
-}
-onBeforeUnmount(closeDocument);
+    loadingTask = null;
+});
 async function addImage(event) {
     const file = event.target.files[0];
     event.target.value = '';
@@ -147,12 +136,13 @@ async function addImage(event) {
     const url = URL.createObjectURL(file);
     try {
         if (!['image/png','image/jpeg'].includes(file.type) || file.size > 10485760) throw Error();
+        await validateFiles([file], ['image/png','image/jpeg'], 10);
         const image = new Image();
         image.src = url;
         await image.decode();
         picture.value = image;
         mode.value = 'Image';
-    } catch { error.value = 'Choose a PNG or JPEG up to 10 MB.'; }
+    } catch { error.value = 'Choose a PNG or JPEG up to 10 MB. PNGs must be 16 megapixels or smaller.'; }
     finally { URL.revokeObjectURL(url); }
 }
 function paint(canvas, list, preview = false) {
@@ -306,7 +296,7 @@ async function save() {
             canvas.width = canvas.height = 0;
         }
         status.value = 'Saving…';
-        const output = await runPdf({slug:'edit-pdf',files:[original],layers},signal,
+        const output = await runPdf({slug:'edit-pdf',files:[props.file],layers},signal,
             (done,total)=>{ status.value = 'Saving ' + done + ' / ' + total; });
         signal.throwIfAborted();
         await authorizeExport('edit-pdf');
@@ -314,7 +304,7 @@ async function save() {
         const url = URL.createObjectURL(output.blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = source.value.replace(/\.pdf$/i,'') + '-edited.pdf';
+        link.download = props.file.name.replace(/\.pdf$/i,'') + '-edited.pdf';
         link.click();
         setTimeout(()=>URL.revokeObjectURL(url),60000);
     } catch (err) {
@@ -329,17 +319,15 @@ async function save() {
 </script>
 
 <template>
-    <div class="editor overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"
+    <p v-if="!ready" role="status" class="text-sm text-slate-600">Opening PDF…</p>
+    <div v-show="ready" class="editor overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"
         @keydown.delete="!['INPUT','TEXTAREA'].includes($event.target.tagName) && remove()">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-sm">
             <span class="flex min-w-0 items-center gap-2 font-semibold">
                 <Pencil class="size-5 text-orange-600" />
-                <span class="truncate">{{ source || 'Edit PDF' }}</span>
+                <span class="truncate">{{ file.name }}</span>
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                <Lock class="size-3.5" /> File stays on this device
-            </span>
-            <button v-if="pdf" :disabled="busy" @click="closeDocument"><X /> Close file</button>
+            <button :disabled="busy" @click="emit('close')"><X /> Close file</button>
         </div>
         <template v-if="ready">
         <div class="flex gap-1 overflow-x-auto px-3 py-2" role="toolbar" aria-label="Annotation tools">
@@ -375,12 +363,7 @@ async function save() {
         <p v-if="error" class="bg-red-50 p-3 text-sm text-red-700" role="alert">{{ error }}</p>
         <div class="grid" :class="ready && 'lg:grid-cols-[minmax(0,1fr)_260px]'">
             <div class="min-w-0 bg-[#eeeef3]">
-                <div v-if="!pdf" class="mx-auto max-w-xl px-4 py-12">
-                    <p v-if="busy" role="status">Opening PDF…</p>
-                    <FileDropzone v-else accept="application/pdf" :locked="locked" :multiple="false" :max-files="1" :max-file-size-mb="maxMb"
-                        @files-selected="load" @upgrade-required="emit('upgrade-required')" />
-                </div>
-                <template v-else>
+                <template v-if="pdf">
                     <div class="flex items-center justify-center gap-2 p-2 text-xs">
                         <button aria-label="Previous page" :disabled="busy || page === 1" @click="changePage(-1)"><ChevronLeft /></button>
                         Page {{ page }} of {{ pdf.numPages }}
