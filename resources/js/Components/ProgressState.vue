@@ -8,7 +8,7 @@ defineProps({
 </script>
 
 <template>
-    <div aria-live="polite" class="rounded-2xl border border-neutral-200 bg-white p-6">
+    <div aria-live="polite" class="rounded-lg border border-neutral-200 bg-white p-6">
         <div v-if="status === 'queued'" class="flex items-center gap-3 text-neutral-700">
             <Clock class="w-6 h-6 text-blue-600 shrink-0" />
             <div>

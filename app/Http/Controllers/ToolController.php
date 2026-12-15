@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreToolJobRequest;
 use App\Jobs\ProcessToolJob;
 use App\Models\ToolJob;
+use App\Pdf\BinaryDetector;
 use App\Services\QuotaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,8 @@ class ToolController extends Controller
         return Inertia::render('Tools/Show', [
             'tool' => [
                 'slug' => $slug,
+                'server_compression' => $slug === 'compress-pdf' && app(BinaryDetector::class)->hasBinary('gs'),
+                'local' => in_array($slug, config('pdftools.browser_tools'), true),
                 'name' => $tool['name'],
                 'category' => $tool['category'],
                 'description' => $tool['description'],
@@ -37,6 +40,20 @@ class ToolController extends Controller
                 'options' => $tool['options'] ?? [],
             ],
         ]);
+    }
+
+    public function localExport(Request $request, string $slug, QuotaService $quotaService): HttpResponse
+    {
+        abort_unless(in_array($slug, config('pdftools.browser_tools'), true), 404);
+        $guest = $request->attributes->get('guest_hash');
+        $quota = $quotaService->check($request->attributes->get('tool_config')['tier'], $request->user(), $guest);
+        if (! $quota['allowed']) {
+            return response(['message' => $quota['message'], 'reason' => $quota['reason']], $quota['status']);
+        }
+
+        $quotaService->recordLocalExport($request->user(), $guest);
+
+        return response()->noContent();
     }
 
     public function store(StoreToolJobRequest $request, string $slug, QuotaService $quotaService): RedirectResponse|HttpResponse

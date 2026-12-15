@@ -110,6 +110,13 @@ return [
         ],
     ],
 
+    'browser_tools' => [
+        'merge-pdf', 'split-pdf', 'compress-pdf', 'rotate-pdf', 'protect-pdf', 'unlock-pdf',
+        'add-watermark', 'organize-pdf', 'remove-pages', 'extract-pages', 'add-page-numbers',
+        'jpg-to-pdf', 'png-to-pdf', 'scan-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'pdf-to-text',
+        'edit-pdf-metadata', 'edit-pdf', 'crop-pdf', 'sign-pdf', 'fill-pdf-forms',
+    ],
+
     'categories' => [
         'organize' => 'Organize',
         'optimize' => 'Optimize',

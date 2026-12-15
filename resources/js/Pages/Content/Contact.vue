@@ -29,7 +29,7 @@ const submit = () => {
 
     <AppLayout>
         <section class="max-w-xl mx-auto px-4 py-12">
-            <form @submit.prevent="submit" class="rounded-2xl border border-neutral-200 bg-white p-6 space-y-4">
+            <form @submit.prevent="submit" class="rounded-lg border border-neutral-200 bg-white p-6 space-y-4">
                 <div>
                     <h1 class="text-2xl font-bold">{{ contactConfig.title || 'Contact Us' }}</h1>
                     <p v-if="contactConfig.subtitle" class="text-sm text-neutral-600 mt-1">{{ contactConfig.subtitle }}</p>

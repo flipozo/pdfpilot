@@ -20,7 +20,7 @@ const form = useForm({
 
     <AppLayout>
         <section class="max-w-md mx-auto px-4 py-12">
-            <form @submit.prevent="form.post('/reset-password')" class="rounded-2xl border border-neutral-200 bg-white p-6 space-y-4">
+            <form @submit.prevent="form.post('/reset-password')" class="rounded-lg border border-neutral-200 bg-white p-6 space-y-4">
                 <h1 class="text-2xl font-bold">Choose a New Password</h1>
                 <div>
                     <label for="email" class="block text-sm font-medium mb-1">Email</label>

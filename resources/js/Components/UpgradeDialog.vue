@@ -31,7 +31,7 @@ const emit = defineEmits(['update:open']);
         <DialogPortal>
             <DialogOverlay class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs" />
             <DialogContent
-                class="fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-neutral-200 bg-white p-6 shadow-xl focus:outline-none"
+                class="fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border border-neutral-200 bg-white p-6 shadow-xl focus:outline-none"
             >
                 <div class="flex items-start justify-between gap-4">
                     <div class="flex items-center gap-3">

@@ -14,6 +14,7 @@ class ScanToPdfController extends Controller
 
         return Inertia::render('ScanToPdf', [
             'tool' => [
+                'local' => true,
                 'slug' => $tool['slug'],
                 'name' => $tool['name'],
                 'description' => $tool['description'],

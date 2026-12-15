@@ -14,7 +14,7 @@ const form = useForm({ email: '' });
 
     <AppLayout>
         <section class="max-w-md mx-auto px-4 py-12">
-            <form @submit.prevent="form.post('/forgot-password')" class="rounded-2xl border border-neutral-200 bg-white p-6 space-y-4">
+            <form @submit.prevent="form.post('/forgot-password')" class="rounded-lg border border-neutral-200 bg-white p-6 space-y-4">
                 <h1 class="text-2xl font-bold">Reset Password</h1>
                 <p class="text-sm text-neutral-600">
                     Enter your email and we'll send you a password reset link.

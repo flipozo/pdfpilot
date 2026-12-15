@@ -63,7 +63,7 @@ const submit = async () => {
 
     <AppLayout>
         <section class="max-w-md mx-auto px-4 py-14">
-            <form @submit.prevent="submit" class="rounded-2xl border border-slate-200 bg-white p-7 space-y-5 shadow-xs">
+            <form @submit.prevent="submit" class="rounded-lg border border-slate-200 bg-white p-7 space-y-5 shadow-xs">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-slate-950">Welcome back</h1>
                     <p class="text-sm text-slate-500 mt-1">Sign in to your {{ $page.props.siteSettings.appearance.brand_name }} workspace.</p>

@@ -32,7 +32,9 @@ class SharedHostingCompatibilityTest extends TestCase
                 $this->assertTrue($tools->firstWhere('slug', 'compress-image')['enabled']);
                 $this->assertTrue($tools->firstWhere('slug', 'pdf-to-text')['enabled']);
                 $this->assertFalse($tools->firstWhere('slug', 'ocr-pdf')['enabled']);
-                $this->assertFalse($tools->firstWhere('slug', 'compress-pdf')['enabled']);
+                foreach (config('pdftools.browser_tools') as $slug) {
+                    $this->assertTrue($tools->firstWhere('slug', $slug)['enabled'], $slug);
+                }
             });
 
         $this->get('/tools/ocr-pdf')->assertStatus(404);

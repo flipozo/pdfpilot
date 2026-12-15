@@ -18,14 +18,14 @@ const page = usePage();
 const PdfEditor = defineAsyncComponent(() => import('@/Components/PdfEditor.vue'));
 const isEditor = computed(() => props.tool.slug === 'edit-pdf');
 const {
-    form, locked, upgradeOpen, planLimits, maxFiles, onFilesSelected, removeFile, moveFile, submit,
+    local, serverMode, result, busy, progress, cancel, form, locked, upgradeOpen, planLimits, maxFiles, onFilesSelected, removeFile, moveFile, submit,
 } = useToolForm(props);
 const flashError = computed(() => page.props.flash?.error ?? null);
 
 const acceptString = computed(() => (props.tool.accepted_mimes || []).join(','));
 
 const canSubmit = computed(() => {
-    if (form.processing) return false;
+    if (busy.value || form.processing) return false;
     if (form.files.length < props.tool.min_files) return false;
 
     for (const opt of props.tool.options || []) {
@@ -62,7 +62,7 @@ const canSubmit = computed(() => {
                     </div>
                     <div v-if="!isEditor" class="inline-flex items-center gap-1.5 text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-1.5">
                         <ShieldCheck class="w-4 h-4 text-emerald-600" />
-                        <span>Auto-purged after processing</span>
+                        <span>{{ local ? 'Processed on your device' : 'Server processing' }}</span>
                     </div>
                 </div>
             </div>
@@ -122,10 +122,16 @@ const canSubmit = computed(() => {
                 <div :class="tool.options.length > 0 ? 'lg:col-span-5 space-y-4' : ''">
                     <div
                         v-if="tool.options.length > 0"
-                        class="rounded-2xl border border-slate-200 bg-white p-5 space-y-4"
+                        class="rounded-lg border border-slate-200 bg-white p-5 space-y-4"
                     >
                         <h2 class="text-sm font-semibold text-slate-900">Tool Settings</h2>
-                        <ToolOptionsForm
+                        <template v-if="tool.slug === 'compress-pdf'">
+                            <p class="text-sm">Local lossless compression optimizes PDF structure. Image quality stays unchanged. Already optimized files may not shrink.</p>
+                            <label v-if="tool.server_compression" class="block text-sm">
+                                <input v-model="serverMode" type="checkbox" /> Use server compression instead (uploads PDF and may reduce image quality)
+                            </label>
+                        </template>
+                        <ToolOptionsForm v-if="tool.slug !== 'compress-pdf' || serverMode"
                             v-model="form.options"
                             :schema="tool.options"
                             :errors="form.errors"
@@ -138,8 +144,18 @@ const canSubmit = computed(() => {
                         class="pp-btn w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#e5322d] px-6 py-3.5 text-sm font-semibold text-white hover:bg-[#c8231e] disabled:opacity-50 disabled:cursor-not-allowed shadow-xs focus:outline-none focus:ring-2 focus:ring-[#e5322d]"
                     >
                         <Loader2 v-if="form.processing" class="w-4 h-4 animate-spin" />
-                        <span>{{ form.processing ? 'Processing...' : `Process ${tool.name}` }}</span>
+                        <span>{{ busy || form.processing ? 'Processing...' : `Process ${tool.name}` }}</span>
                     </button>
+                </div>
+                <div v-if="busy || result" class="col-span-full flex items-center justify-between gap-3 rounded-lg border bg-white p-4 text-sm" role="status">
+                    <template v-if="busy">
+                        <span>Processing on device… {{ progress }}</span>
+                        <button type="button" class="font-semibold" @click="cancel">Cancel</button>
+                    </template>
+                    <template v-else>
+                        <a :href="result.url" :download="result.name" class="font-semibold text-blue-700 underline">Download {{ result.name }}</a>
+                        <span>{{ Math.ceil(result.size / 1024) }} KB</span>
+                    </template>
                 </div>
             </form>
         </section>

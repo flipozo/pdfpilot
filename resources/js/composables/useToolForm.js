@@ -1,5 +1,7 @@
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
+
+import { authorizeExport, friendlyError, validateFiles } from './pdfFiles.js';
 
 export function useToolForm(props) {
     const page = usePage();
@@ -39,13 +41,57 @@ export function useToolForm(props) {
         form.files = copy;
     };
 
-    const submit = () => {
+    const busy = ref(false);
+    const serverMode = ref(false);
+    const local = computed(() => props.tool.local && !serverMode.value);
+    const result = ref(null);
+    const progress = ref('');
+    let controller;
+    const clear = () => {
+        controller?.abort();
+        if (result.value) URL.revokeObjectURL(result.value.url);
+        result.value = null;
+        progress.value = '';
+    };
+    onBeforeUnmount(clear);
+    watch([() => form.files, () => form.options, local, locked], clear, { deep:true });
+
+    const submit = async () => {
         if (locked.value) {
             upgradeOpen.value = true;
             return;
         }
-        form.post(`/tools/${props.tool.slug}`, { forceFormData: true });
+        if (busy.value || form.processing) return;
+        if (!local.value) {
+            if (window.confirm('Upload the selected files and settings to the site for processing? Configured conversion services may also receive the files.')) {
+                form.post('/tools/' + props.tool.slug, { forceFormData: true });
+            }
+            return;
+        }
+        clear();
+        form.clearErrors();
+        busy.value = true;
+        controller = new AbortController();
+        const {signal} = controller;
+        try {
+            const files = [...form.files];
+            await validateFiles(files, props.tool.accepted_mimes, planLimits.value.max_file_size_mb);
+            const { runPdf } = await import('./runPdf.js');
+            const output = await runPdf({slug:props.tool.slug,files,options:{...form.options}},signal,(done,total)=>{
+                progress.value = done === total ? 'Finishing…' : done + ' / ' + total;
+            });
+            signal.throwIfAborted();
+            await authorizeExport(props.tool.slug);
+            signal.throwIfAborted();
+            result.value = {name:output.name, url:URL.createObjectURL(output.blob), size:output.blob.size};
+        } catch (error) {
+            if (error.reason === 'upgrade_required') upgradeOpen.value = true;
+            else if (!signal.aborted) form.setError('files', friendlyError(error));
+        } finally {
+            busy.value = false;
+            progress.value = '';
+        }
     };
 
-    return { form, locked, upgradeOpen, planLimits, maxFiles, onFilesSelected, removeFile, moveFile, submit };
+    return { local, serverMode, result, progress, busy, cancel:clear, form, locked, upgradeOpen, planLimits, maxFiles, onFilesSelected, removeFile, moveFile, submit };
 }

@@ -14,7 +14,7 @@ const props = defineProps({
 
 const page = usePage();
 const {
-    form, locked, upgradeOpen, planLimits, maxFiles, onFilesSelected, removeFile, moveFile, submit,
+    local, serverMode, result, busy, progress, cancel, form, locked, upgradeOpen, planLimits, maxFiles, onFilesSelected, removeFile, moveFile, submit,
 } = useToolForm(props);
 </script>
 
@@ -55,17 +55,27 @@ const {
                     @move="moveFile"
                 />
 
-                <div class="rounded-2xl border border-neutral-200 bg-white p-4">
+                <div class="rounded-lg border border-neutral-200 bg-white p-4">
                     <ToolOptionsForm v-model="form.options" :schema="tool.options" :errors="form.errors" />
                 </div>
 
                 <button
                     type="submit"
-                    :disabled="form.processing || form.files.length < tool.min_files"
+                    :disabled="busy || form.processing || form.files.length < tool.min_files"
                     class="w-full rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                 >
-                    {{ form.processing ? 'Creating PDF...' : 'Create PDF from Scans' }}
+                    {{ busy || form.processing ? 'Creating PDF...' : 'Create PDF from Scans' }}
                 </button>
+                <div v-if="busy || result" class="col-span-full flex items-center justify-between gap-3 rounded-lg border bg-white p-4 text-sm" role="status">
+                    <template v-if="busy">
+                        <span>Processing on device… {{ progress }}</span>
+                        <button type="button" class="font-semibold" @click="cancel">Cancel</button>
+                    </template>
+                    <template v-else>
+                        <a :href="result.url" :download="result.name" class="font-semibold text-blue-700 underline">Download {{ result.name }}</a>
+                        <span>{{ Math.ceil(result.size / 1024) }} KB</span>
+                    </template>
+                </div>
             </form>
         </section>
         <UpgradeDialog v-model:open="upgradeOpen" :title="tool.name + ' is a Pro tool'" />

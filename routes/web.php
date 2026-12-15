@@ -34,6 +34,8 @@ Route::middleware(EnsureToolAccess::class)->group(function (): void {
     Route::get('/tools/scan-to-pdf', [ScanToPdfController::class, 'show'])
         ->defaults('slug', 'scan-to-pdf')->name('tools.scan');
     Route::get('/tools/{slug}', [ToolController::class, 'show'])->name('tools.show');
+    Route::post('/tools/{slug}/local-export', [ToolController::class, 'localExport'])
+        ->middleware('throttle:20,1')->name('tools.local-export');
     Route::post('/tools/{slug}', [ToolController::class, 'store'])
         ->middleware('throttle:20,1')
         ->name('tools.store');
@@ -60,6 +62,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/account/jobs', [JobController::class, 'index'])->name('account.jobs');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('/dashboard/profile', [ProfileController::class, 'edit'])->name('dashboard.profile');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

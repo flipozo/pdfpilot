@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ToolJob;
 use App\Models\User;
+use Illuminate\Support\Facades\RateLimiter;
 
 class QuotaService
 {
@@ -84,19 +85,30 @@ class QuotaService
         return $access;
     }
 
+    private function localKey(?User $user, ?string $guestHash): string
+    {
+        return 'local-export:'.now()->toDateString().':'.($user ? 'user-'.$user->id : 'guest-'.$guestHash);
+    }
+
+    public function recordLocalExport(?User $user, ?string $guestHash): void
+    {
+        RateLimiter::increment($this->localKey($user, $guestHash), 86400);
+    }
+
     public function jobsToday(?User $user, ?string $guestHash): int
     {
+        $local = RateLimiter::attempts($this->localKey($user, $guestHash));
         $query = ToolJob::query()->where('created_at', '>=', now()->startOfDay());
 
         if ($user !== null) {
-            return $query->where('user_id', $user->id)->count();
+            return $local + $query->where('user_id', $user->id)->count();
         }
 
         if ($guestHash === null) {
             return 0;
         }
 
-        return $query->where('guest_hash', $guestHash)->count();
+        return $local + $query->where('guest_hash', $guestHash)->count();
     }
 
     public function concurrentJobs(?User $user, ?string $guestHash): int

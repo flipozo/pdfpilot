@@ -68,7 +68,7 @@ const comparisonRows = computed(() => [
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div class="rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
+                <div class="rounded-lg border border-slate-200 bg-white p-6 space-y-5">
                     <div>
                         <h2 class="text-lg font-semibold text-slate-900">Guest</h2>
                         <p class="text-3xl font-bold mt-2 pp-tabular text-slate-950">{{ money(0) }}</p>
@@ -82,7 +82,7 @@ const comparisonRows = computed(() => [
                     </ul>
                 </div>
 
-                <div class="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 flex flex-col justify-between">
+                <div class="rounded-lg border border-slate-200 bg-white p-6 space-y-5 flex flex-col justify-between">
                     <div class="space-y-5">
                         <div>
                             <h2 class="text-lg font-semibold text-slate-900">Free Account</h2>
@@ -105,7 +105,7 @@ const comparisonRows = computed(() => [
                     </Link>
                 </div>
 
-                <div class="rounded-2xl border-2 border-[#0f62fe] bg-white p-6 space-y-5 flex flex-col justify-between shadow-sm relative">
+                <div class="rounded-lg border-2 border-[#0f62fe] bg-white p-6 space-y-5 flex flex-col justify-between shadow-sm relative">
                     <span class="absolute -top-3 right-5 rounded-full bg-[#0f62fe] px-3 py-0.5 text-xs font-semibold text-white">
                         Recommended
                     </span>
@@ -137,7 +137,7 @@ const comparisonRows = computed(() => [
             </div>
 
             <!-- Feature Comparison -->
-            <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+            <div class="rounded-lg border border-slate-200 bg-white overflow-hidden">
                 <div class="px-6 py-4 border-b border-slate-200">
                     <h2 class="font-semibold text-slate-900">Plan Comparison</h2>
                 </div>

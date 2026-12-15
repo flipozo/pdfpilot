@@ -14,7 +14,7 @@ const form = useForm({});
 
     <AppLayout>
         <section class="max-w-md mx-auto px-4 py-12">
-            <div class="rounded-2xl border border-neutral-200 bg-white p-6 space-y-4">
+            <div class="rounded-lg border border-neutral-200 bg-white p-6 space-y-4">
                 <h1 class="text-2xl font-bold">Verify Your Email</h1>
                 <p class="text-sm text-neutral-600">
                     Please verify your email address by clicking the link we sent to your inbox before subscribing to Pro.

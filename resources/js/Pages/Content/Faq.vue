@@ -21,7 +21,7 @@ defineProps({
                 <details
                     v-for="item in faqs"
                     :key="item.id"
-                    class="rounded-2xl border border-neutral-200 bg-white p-5"
+                    class="rounded-lg border border-neutral-200 bg-white p-5"
                 >
                     <summary class="font-semibold cursor-pointer list-none flex items-center justify-between gap-4">
                         <span>{{ item.question }}</span>

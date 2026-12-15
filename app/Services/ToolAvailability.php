@@ -42,7 +42,7 @@ class ToolAvailability
             return false;
         }
 
-        if (! $this->detector->isSharedHosting()) {
+        if (in_array($slug, config('pdftools.browser_tools'), true) || ! $this->detector->isSharedHosting()) {
             return true;
         }
 

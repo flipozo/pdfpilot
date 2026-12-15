@@ -16,6 +16,16 @@ class ToolJobFlowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_browser_exports_respect_plan_access_without_storing_files(): void
+    {
+        config(['pdftools.shared_hosting' => true]);
+        $this->get('/tools/protect-pdf')->assertOk();
+        $this->postJson('/tools/protect-pdf/local-export')->assertNoContent();
+        $this->postJson('/tools/sign-pdf/local-export')->assertForbidden();
+        $this->postJson('/tools/resize-image/local-export')->assertNotFound();
+        $this->assertDatabaseCount('tool_jobs', 0);
+    }
+
     public function test_upload_validation_rejects_unknown_slug_wrong_mime_and_too_many_files(): void
     {
         $this->post('/tools/nonexistent-tool')->assertStatus(404);

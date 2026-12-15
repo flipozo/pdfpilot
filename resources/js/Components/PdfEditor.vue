@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { MousePointer2, Type, Highlighter, Square, Eraser, Pencil, ImagePlus, Signature, Undo2, Redo2, Trash2, Minus, Plus, ChevronLeft, ChevronRight, Download, X, Lock, StickyNote, Stamp } from '@lucide/vue';
+import { authorizeExport, canvasBlob, friendlyError, validateFiles } from '../composables/pdfFiles.js';
 import FileDropzone from './FileDropzone.vue';
 
 const props = defineProps({ locked: Boolean, maxMb: Number });
@@ -40,6 +41,10 @@ const active = computed(() => pageMarks.value.find(m => m.id === selected.value)
 const tool = computed(() => tools.find(t => t[0] === mode.value));
 const hasText = kind => ['Text','Note','Stamp'].includes(kind);
 const colors = ['#242436','#e5322d','#4651cc','#18805c','#ffcf29'];
+const ready = ref(false);
+const saving = ref(false);
+const status = ref('');
+let controller;
 let gesture, original, loadingTask, renderTask, serial = 0;
 
 function snapshot() {
@@ -78,14 +83,15 @@ async function load(files) {
     busy.value = true;
     error.value = '';
     try {
-        const [library, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
-        library.GlobalWorkerOptions.workerSrc = worker.default;
-        original = new Uint8Array(await file.arrayBuffer());
-        loadingTask = library.getDocument({ data: original.slice(), isEvalSupported: false });
+        await validateFiles([file], ['application/pdf'], props.maxMb);
+        const { openPdf } = await import('../composables/pdfRender.js');
+        original = file;
+        loadingTask = openPdf(await file.arrayBuffer());
         pdf.value = await loadingTask.promise;
         source.value = file.name;
         await nextTick();
         await renderPage();
+        ready.value = true;
     } catch {
         closeDocument();
         error.value = 'Unable to open this PDF. Choose an unlocked, valid PDF.';
@@ -107,6 +113,7 @@ async function renderPage() {
     }
     renderTask = current.render({ canvas: base.value, viewport: view });
     await renderTask.promise;
+    current.cleanup();
     repaint();
     busy.value = false;
 }
@@ -116,7 +123,12 @@ async function changePage(delta) {
     catch { closeDocument(); error.value = 'Unable to render this page.'; }
 }
 function closeDocument() {
+    ready.value = false;
+    controller?.abort();
     renderTask?.cancel();
+    for (const canvas of [base.value,overlay.value]) {
+        if (canvas) canvas.width = canvas.height = 0;
+    }
     loadingTask?.destroy();
     original = pdf.value = source.value = selected.value = picture.value = gesture = null;
     marks.value = [];
@@ -271,29 +283,48 @@ async function save() {
     if (props.locked) return emit('upgrade-required');
     busy.value = true;
     error.value = '';
+    controller = new AbortController();
+    const { signal } = controller;
+    saving.value = true;
+    const canvas = document.createElement('canvas');
     try {
-        const { PDFDocument, degrees } = await import('pdf-lib');
-        const output = await PDFDocument.load(original);
-        const canvas = document.createElement('canvas');
-        for (const n of new Set(marks.value.map(m => m.page))) {
+        const { runPdf } = await import('../composables/runPdf.js');
+        const layers = [];
+        const pages = new Set(marks.value.map(m => m.page));
+        for (const n of pages) {
+            signal.throwIfAborted();
+            status.value = 'Preparing ' + (layers.length+1) + ' / ' + pages.size;
             const view = (await pdf.value.getPage(n)).getViewport({scale:1});
             const scale = Math.min(2,4096/Math.max(view.width, view.height));
             canvas.width = Math.ceil(view.width*scale);
             canvas.height = Math.ceil(view.height*scale);
             paint(canvas, marks.value.filter(m=>m.page===n));
-            const layer = await output.embedPng(canvas.toDataURL());
             const [x,y] = view.convertToPdfPoint(0,view.height);
             const unit = Math.hypot(view.transform[0],view.transform[1]);
-            output.getPage(n-1).drawImage(layer,{x,y,width:view.width/unit,height:view.height/unit,rotate:degrees(view.rotation)});
+            layers.push({index:n-1,blob:await canvasBlob(canvas), rotation:view.rotation,
+                box:{x,y,width:view.width/unit,height:view.height/unit}});
+            canvas.width = canvas.height = 0;
         }
-        const url = URL.createObjectURL(new Blob([await output.save()],{type:'application/pdf'}));
+        status.value = 'Saving…';
+        const output = await runPdf({slug:'edit-pdf',files:[original],layers},signal,
+            (done,total)=>{ status.value = 'Saving ' + done + ' / ' + total; });
+        signal.throwIfAborted();
+        await authorizeExport('edit-pdf');
+        signal.throwIfAborted();
+        const url = URL.createObjectURL(output.blob);
         const link = document.createElement('a');
         link.href = url;
         link.download = source.value.replace(/\.pdf$/i,'') + '-edited.pdf';
         link.click();
         setTimeout(()=>URL.revokeObjectURL(url),60000);
-    } catch { error.value = 'Could not save this document. Check whether the PDF is encrypted.'; }
-    finally { busy.value = false; }
+    } catch (err) {
+        if (err.reason === 'upgrade_required') emit('upgrade-required');
+        else if (!signal.aborted) error.value = friendlyError(err);
+    } finally {
+        canvas.width = canvas.height = 0;
+        busy.value = saving.value = false;
+        status.value = '';
+    }
 }
 </script>
 
@@ -310,6 +341,7 @@ async function save() {
             </span>
             <button v-if="pdf" :disabled="busy" @click="closeDocument"><X /> Close file</button>
         </div>
+        <template v-if="ready">
         <div class="flex gap-1 overflow-x-auto px-3 py-2" role="toolbar" aria-label="Annotation tools">
             <button v-for="[name, icon] in tools" :key="name" class="min-w-16 flex-1 flex-col gap-1 py-2"
                 :aria-pressed="mode === name" :disabled="busy" @click="choose(name)">
@@ -339,8 +371,9 @@ async function save() {
                 <button :disabled="!active || busy" @click="remove"><Trash2 /> Delete</button>
             </div>
         </div>
+        </template>
         <p v-if="error" class="bg-red-50 p-3 text-sm text-red-700" role="alert">{{ error }}</p>
-        <div class="grid lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div class="grid" :class="ready && 'lg:grid-cols-[minmax(0,1fr)_260px]'">
             <div class="min-w-0 bg-[#eeeef3]">
                 <div v-if="!pdf" class="mx-auto max-w-xl px-4 py-12">
                     <p v-if="busy" role="status">Opening PDF…</p>
@@ -365,7 +398,7 @@ async function save() {
                     </div>
                 </template>
             </div>
-            <aside class="flex flex-col gap-4 border-l border-slate-200 p-5 text-sm text-slate-600">
+            <aside v-if="ready" class="flex flex-col gap-4 border-l border-slate-200 p-5 text-sm text-slate-600">
                 <h2 class="text-xl font-semibold text-slate-950">{{ mode }}</h2>
                 <p>{{ pdf ? tool[2] : 'Choose a PDF to start. ' + tool[2] }}</p>
                 <p class="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Annotations sit above the original page. Whiteout only hides content visually. Never use it to remove sensitive data.</p>
@@ -377,8 +410,9 @@ async function save() {
                     </button>
                 </div>
                 <button class="save mt-auto" :disabled="busy || !marks.length" @click="save">
-                    <Download /> {{ busy ? 'Working…' : 'Save PDF' }}
+                    <Download /> {{ status || (busy ? 'Working…' : 'Save PDF') }}
                 </button>
+                <button v-if="saving" @click="controller.abort()">Cancel</button>
             </aside>
         </div>
     </div>

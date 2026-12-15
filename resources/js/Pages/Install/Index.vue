@@ -123,7 +123,7 @@ const runInstall = async () => {
             </div>
 
             <!-- Step 1: Requirements -->
-            <div v-if="step === 1" class="rounded-2xl border border-neutral-200 bg-white p-6 space-y-5">
+            <div v-if="step === 1" class="rounded-lg border border-neutral-200 bg-white p-6 space-y-5">
                 <div class="flex items-center gap-2">
                     <Server class="w-5 h-5 text-blue-600" />
                     <h1 class="text-lg font-semibold">Server Requirements</h1>
@@ -199,7 +199,7 @@ const runInstall = async () => {
             </div>
 
             <!-- Step 2: App & Database -->
-            <div v-if="step === 2" class="rounded-2xl border border-neutral-200 bg-white p-6 space-y-4">
+            <div v-if="step === 2" class="rounded-lg border border-neutral-200 bg-white p-6 space-y-4">
                 <div class="flex items-center gap-2">
                     <Database class="w-5 h-5 text-blue-600" />
                     <h1 class="text-lg font-semibold">Application &amp; Database</h1>
@@ -291,7 +291,7 @@ const runInstall = async () => {
             </div>
 
             <!-- Step 3: Admin Account -->
-            <div v-if="step === 3" class="rounded-2xl border border-neutral-200 bg-white p-6 space-y-4">
+            <div v-if="step === 3" class="rounded-lg border border-neutral-200 bg-white p-6 space-y-4">
                 <div class="flex items-center gap-2">
                     <ShieldCheck class="w-5 h-5 text-blue-600" />
                     <h1 class="text-lg font-semibold">Admin Account</h1>
@@ -333,7 +333,7 @@ const runInstall = async () => {
             </div>
 
             <!-- Step 4: Complete -->
-            <div v-if="step === 4" class="rounded-2xl border border-emerald-200 bg-white p-8 text-center space-y-4">
+            <div v-if="step === 4" class="rounded-lg border border-emerald-200 bg-white p-8 text-center space-y-4">
                 <CheckCircle2 class="w-12 h-12 text-emerald-600 mx-auto" />
                 <h1 class="text-2xl font-bold">{{ form.app_name }} is installed!</h1>
                 <p class="text-sm text-neutral-600">

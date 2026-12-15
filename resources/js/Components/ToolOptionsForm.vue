@@ -101,6 +101,7 @@ const updateField = (key, value) => {
             <input
                 v-else
                 :id="`opt-${option.key}`"
+                :step="option.key === 'opacity' ? 0.01 : undefined"
                 :type="option.type === 'password' ? 'password' : option.type === 'number' ? 'number' : 'text'"
                 :value="modelValue[option.key] ?? ''"
                 @input="(e) => updateField(option.key, option.type === 'number' ? Number(e.target.value) : e.target.value)"

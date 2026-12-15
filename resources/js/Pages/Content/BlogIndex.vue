@@ -42,7 +42,7 @@ defineProps({
                 <article
                     v-for="post in posts.data"
                     :key="post.id"
-                    class="rounded-2xl border border-neutral-200 bg-white p-5 flex flex-col justify-between space-y-4"
+                    class="rounded-lg border border-neutral-200 bg-white p-5 flex flex-col justify-between space-y-4"
                 >
                     <div class="space-y-2">
                         <div class="flex items-center gap-2 text-xs text-neutral-500">

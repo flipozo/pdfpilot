@@ -62,13 +62,13 @@ const onChange = (event) => {
         @drop.prevent="onDrop"
         @click="selectFiles"
         :class="[
-            'block w-full cursor-pointer rounded-2xl border-2 border-dashed p-10 sm:p-12 text-center transition-all focus:outline-none focus:ring-2 focus:ring-[#e5322d]',
+            'block w-full cursor-pointer rounded-lg border-2 border-dashed p-10 sm:p-12 text-center transition-all focus:outline-none focus:ring-2 focus:ring-[#e5322d]',
             isDragging
                 ? 'border-[#e5322d] bg-red-50/70 shadow-sm'
                 : 'border-slate-300 hover:border-[#e5322d] bg-white',
         ]"
     >
-        <span class="w-12 h-12 rounded-2xl bg-red-50 text-[#e5322d] mx-auto inline-flex items-center justify-center">
+        <span class="w-12 h-12 rounded-lg bg-red-50 text-[#e5322d] mx-auto inline-flex items-center justify-center">
             <UploadCloud class="w-6 h-6" />
         </span>
         <span class="mt-4 block">
